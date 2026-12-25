@@ -1,15 +1,61 @@
-// audio.js: everything you hear is synthesised here with Web Audio. No samples.
+// audio.js: the soundtrack (real tracks, in music/) plus synthesised sound effects.
+// Every runway show restarts its track from the top. Beat Strut keeps its own synth beat, because its steps are timed to it.
+const TRACKS = [['Tech Closer', 'tech-closer'], ['Flat Tire', 'flat-tire'], ['Leave the Lights On', 'leave-the-lights-on'], ['Last Echo', 'last-echo'], ['Still Here', 'still-here']];
 const Snd = {
-  on: true, ctx: null, kind: null, bpm: 108,
-  start() { if (!this.ctx) { try { const c = this.ctx = new (window.AudioContext || window.webkitAudioContext)(); this.out = c.createGain(); this.out.gain.value = this.on ? .55 : 0; const k = c.createDynamicsCompressor(); this.out.connect(k); k.connect(c.destination); this.mus = c.createGain(); this.mus.gain.value = .5; this.mus.connect(this.out); const n = this.noise = c.createBuffer(1, c.sampleRate, c.sampleRate), d = n.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; setInterval(() => this.sched(), 40); } catch (e) { return; } } if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => { }); },
+  on: true, ctx: null, kind: null, bpm: 108, cur: 0, pin: false, held: false, dead: false, ready: false, urls: [], tok: 0, fails: 0,
+  // one <audio> element, first played inside a tap so phones allow it from then on
+  openDeck() {
+    const a = this.el = new Audio(); a.preload = 'auto'; a.src = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA='; const p = a.play(); if (p) p.catch(() => { });
+    this.deck = this.ctx.createGain(); this.deck.gain.value = .5; this.ctx.createMediaElementSource(a).connect(this.deck); this.near = this.ctx.createGain(); this.pa = this.ctx.createGain(); this.pa.gain.value = 0; this.deck.connect(this.near); this.near.connect(this.out); this.deck.connect(this.pa); this.rig();
+    a.addEventListener('ended', () => { if (this.ready) this.song(this.pin ? this.cur : this.cur + 1); });
+    document.addEventListener('visibilitychange', () => { if (document.hidden) a.pause(); else this.roll(); });
+    if (!this.pin) this.cur = Math.floor(Math.random() * TRACKS.length); this.song(this.cur);
+  },
+  // The town's speakers: one feed, tuned like an outdoor PA, sent to a 3D-positioned source at each speaker, with a little plaza echo
+  rig() {
+    const c = this.ctx, hp = c.createBiquadFilter(), lp = c.createBiquadFilter(), mid = c.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 70; lp.type = 'lowpass'; lp.frequency.value = 9000; mid.type = 'peaking'; mid.frequency.value = 1600; mid.gain.value = 2.5; mid.Q.value = .8;
+    this.pa.connect(hp); hp.connect(mid); mid.connect(lp);
+    this.horns = SPEAKERS.map(([x, y, z]) => { const p = c.createPanner(); p.panningModel = 'equalpower'; p.distanceModel = 'inverse'; p.refDistance = 4; p.rolloffFactor = 1.4; if (p.positionX) { p.positionX.value = x; p.positionY.value = y; p.positionZ.value = z; } else p.setPosition(x, y, z); lp.connect(p); p.connect(this.out); return p; });
+    const n = Math.floor(c.sampleRate * 1.1), ir = c.createBuffer(2, n, c.sampleRate); for (let k = 0; k < 2; k++) { const d = ir.getChannelData(k); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n) ** 4; }
+    const v = c.createConvolver(), w = c.createGain(); v.buffer = ir; w.gain.value = .16; lp.connect(v); v.connect(w); w.connect(this.out);
+    this.scope = c.createAnalyser(); this.scope.fftSize = 512; this.scope.smoothingTimeConstant = .5; this.deck.connect(this.scope); this.bins = new Uint8Array(this.scope.frequencyBinCount);
+  },
+  // how the town plays: 'speakers' (from the lampposts), 'all' (the same everywhere) or 'off'
+  place: 'speakers',
+  route() {
+    if (!this.el) return; const t = this.ctx.currentTime, out = this.kind === 'town' || this.kind === 'dash', pa = out && this.place === 'speakers';
+    this.deck.gain.setTargetAtTime(this.kind === 'show' || pa ? 1 : .6, t, this.kind === 'show' ? .02 : .3);
+    this.pa.gain.setTargetAtTime(pa ? .65 : 0, t, .15); this.near.gain.setTargetAtTime(pa || out && this.place === 'off' ? 0 : 1, t, this.kind === 'show' ? .02 : .15);
+  },
+  ear(x, y, z, fx, fz) { // you hear from where your character stands, facing the way the camera looks
+    if (!this.pa) return; const l = this.ctx.listener, t = this.ctx.currentTime, m = Math.hypot(fx, fz) || 1; fx /= m; fz /= m;
+    if (l.positionX) { const s = (p, v) => p.setTargetAtTime(v, t, .04); s(l.positionX, x); s(l.positionY, y); s(l.positionZ, z); s(l.forwardX, fx); s(l.forwardZ, fz); l.forwardY.value = 0; } else { l.setPosition(x, y, z); l.setOrientation(fx, 0, fz, 0, 1, 0); }
+  },
+  thump() { if (!this.scope || this.el.paused || this.place !== 'speakers') return 0; this.scope.getByteFrequencyData(this.bins); return Math.max(0, (this.bins[0] + this.bins[1]) / 510 - .55) / .45; },
+  async song(i) { // load a track whole, then play it from the start
+    i = this.cur = i % TRACKS.length; const my = ++this.tok; this.ready = false;
+    try { if (!this.urls[i]) { const r = await fetch('music/' + TRACKS[i][1] + '.mp3'); if (!r.ok) throw 0; this.urls[i] = URL.createObjectURL(new Blob([await r.arrayBuffer()], { type: 'audio/mpeg' })); } }
+    catch (e) { if (my !== this.tok) return; if (++this.fails >= TRACKS.length) this.dead = true; else this.song(i + 1); return; } // no tracks at all: the synth takes over
+    if (my !== this.tok) return; this.fails = 0; this.el.src = this.urls[i]; this.ready = true; this.roll();
+  },
+  roll() { if (this.ready && this.kind && this.kind !== 'beat' && !this.held && !document.hidden && this.el.paused) { const p = this.el.play(); if (p) p.catch(() => { }); } },
+  hold(v) { this.held = v; if (v) { this.el && this.el.pause(); this.ctx.suspend().catch(() => { }); } else { this.ctx.resume().catch(() => { }); this.roll(); } },
+  start() { if (!this.ctx) { try { const c = this.ctx = new (window.AudioContext || window.webkitAudioContext)(); this.out = c.createGain(); this.out.gain.value = this.on ? .55 : 0; const k = c.createDynamicsCompressor(); this.out.connect(k); k.connect(c.destination); this.mus = c.createGain(); this.mus.gain.value = .5; this.mus.connect(this.out); const n = this.noise = c.createBuffer(1, c.sampleRate, c.sampleRate), d = n.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; setInterval(() => this.sched(), 40); this.openDeck(); } catch (e) { return; } } if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => { }); this.roll(); },
   toggle(v) { this.on = v; if (this.ctx) this.out.gain.setTargetAtTime(v ? .55 : 0, this.ctx.currentTime, .03); },
   now() { return this.ctx && this.ctx.state === 'running' ? this.ctx.currentTime : performance.now() / 1000; },
   note(f, t, d, type = 'triangle', v = .2, to = this.out, cut = 6000) { const c = this.ctx; if (!c) return; const o = c.createOscillator(), g = c.createGain(), l = c.createBiquadFilter(); l.type = 'lowpass'; l.frequency.setValueAtTime(cut, t); l.frequency.exponentialRampToValueAtTime(Math.max(200, cut * .3), t + d); o.type = type; o.frequency.value = f; g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(v, t + .008); g.gain.exponentialRampToValueAtTime(.0001, t + d); o.connect(l); l.connect(g); g.connect(to); o.start(t); o.stop(t + d + .05); return o; },
   hit(t, d, f, q, v, to = this.mus, type = 'bandpass') { const c = this.ctx; if (!c) return; const s = c.createBufferSource(), g = c.createGain(), l = c.createBiquadFilter(); s.buffer = this.noise; s.loop = true; l.type = type; l.frequency.value = f; l.Q.value = q; g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.0001, t + d); s.connect(l); l.connect(g); g.connect(to); s.start(t, Math.random() * .5); s.stop(t + d + .02); },
   kick(t, v = .7) { const o = this.note(120, t, .22, 'sine', v, this.mus); if (o) { o.frequency.setValueAtTime(150, t); o.frequency.exponentialRampToValueAtTime(42, t + .12); } },
-  music(kind, bpm) { if (!this.ctx) return; this.kind = kind; this.bpm = bpm || { town: 96, studio: 88, show: 118, beat: 118 }[kind] || 100; this.step = 0; this.t = this.ctx.currentTime + .1; this.t0 = this.t; },
+  music(kind, bpm) {
+    if (!this.ctx) return; const from = this.kind; this.kind = kind;
+    if (this.el) {
+      this.route(); // full volume on the runway
+      if (kind === 'beat') this.el.pause(); else if (from === 'show' && kind !== 'show' && !this.pin) this.song(this.cur + 1); // a new track for the next show
+      else { if (kind === 'show' && this.ready) this.el.currentTime = 0; this.roll(); }
+    }
+    this.bpm = bpm || { town: 96, studio: 88, show: 118, beat: 118 }[kind] || 100; this.step = 0; this.t = this.ctx.currentTime + .1; this.t0 = this.t; },
   sched() {
-    if (!this.kind || this.ctx.state !== 'running') return; if (this.t < this.ctx.currentTime - .5) this.t = this.ctx.currentTime + .05;
+    if (!this.kind || this.ctx.state !== 'running' || (this.kind !== 'beat' && !this.dead)) return; if (this.t < this.ctx.currentTime - .5) this.t = this.ctx.currentTime + .05;
     while (this.t < this.ctx.currentTime + .15) { this.play(this.step, this.t); this.t += 15 / this.bpm; this.step++; }
   },
   play(n, t) {

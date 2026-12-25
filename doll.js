@@ -565,7 +565,7 @@ class Doll {
   update(dt, speed = 0, strut = false) {
     this.t += dt; this.speed = lerp(this.speed, speed, clamp(dt * 10));
     const T = {}; for (const n of JOINTS) T[n] = [0, 0, 0]; let bob = 0, sway = 0;
-    const v = this.speed, w = clamp(v / 1.2), run = smooth(3, 5, v), P = this.phase += dt * (v < .05 ? 0 : (strut ? 6.6 : 3.4 + v * 1.45));
+    const v = this.speed, w = clamp(v / 1.2), run = smooth(3, 5, v), P = this.phase += dt * (v < .05 ? 0 : (strut ? 6.44 /* two steps a cycle: 123 a minute, like the tracks */ : 3.4 + v * 1.45));
     const breathe = Math.sin(this.t * 1.8);
     T.armL = [.04 * breathe, 0, -.13]; T.armR = [-.04 * breathe, 0, .13]; T.foreL = [-.18, 0, 0]; T.foreR = [-.18, 0, 0]; T.head = [.02 * breathe, .12 * Math.sin(this.t * .5), 0]; bob = .002 * breathe;
     if (w > .01) {
