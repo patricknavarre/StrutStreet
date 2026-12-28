@@ -112,20 +112,29 @@ function randomLook(theme, q = .5) {
 }
 const hsl = h => { const o = {}; new THREE.Color(h).getHSL(o); return o; };
 const near = (a, b) => { const x = new THREE.Color(a), y = new THREE.Color(b); return Math.hypot(x.r - y.r, x.g - y.g, x.b - y.b) < .3; };
+// How well a look fits a theme decides who wins. Every piece is judged on its style, and on whether its colour belongs to the theme
 function scoreLook(L, th) {
-  const tags = th.t.split(' '), hit = i => i.tags.some(t => tags.includes(t));
-  const main = (L.dress ? ['dress'] : ['top', 'bottom']).concat('shoes').filter(s => L[s]);
-  const W = { dress: 2, top: 1, bottom: 1, shoes: 1 }; let got = 0, max = 0;
-  for (const s of main) { max += W[s]; if (hit(ITEM[L[s].id])) got += W[s]; }
-  max += 1; if (hit(ITEM[L.hair])) got += 1;
-  const acc = ACCS.filter(s => L[s]), accHit = acc.filter(s => hit(ITEM[L[s].id])).length;
-  const theme = clamp(got / max * .82 + Math.min(accHit, 2) * .1);
-  const pieces = main.concat(acc).map(s => L[s]), onCol = pieces.filter(p => th.cs.some(c => near(c, p.c))).length / pieces.length;
-  const hues = new Set(pieces.map(p => hsl(p.c)).filter(h => h.s > .25 && h.l > .15 && h.l < .93).map(h => Math.round(h.h * 8) % 8)).size;
-  const loud = pieces.filter(p => p.p !== 'solid' && p.p !== 'denim').length;
-  const colour = clamp(onCol * .6 + (hues <= 2 ? .4 : hues === 3 ? .28 : .1) - (loud > 2 ? .15 : 0));
+  const tags = th.t.split(' '), fit = i => { const k = tags.findIndex(t => i.tags.includes(t)); return k < 0 ? 0 : k ? .9 : 1; };
+  const W = { dress: 3, top: 1.5, bottom: 1.5, shoes: 1.2, hair: .8 }, main = (L.dress ? ['dress'] : ['top', 'bottom']).concat('shoes').filter(s => L[s]), acc = ACCS.filter(s => L[s]);
+  const on = [], off = []; let got = 0, max = 0, col = 0, cmax = 0;
+  for (const s of main.concat('hair', acc)) {
+    const i = ITEM[s === 'hair' ? L.hair : L[s].id], w = W[s] || .5, f = fit(i); got += w * f; max += w; (f ? on : off).push(i.name);
+    if (s !== 'hair') { cmax += w; if (th.cs.some(c => near(c, L[s].c))) col += w; }
+  }
+  const style = got / max, colour = cmax ? col / cmax : 0, theme = clamp(style * .75 + colour * .25);
   const mk = MAKEUP.map(m => L.mk[m.k]), worn = mk.filter(v => v !== 'none' && v !== 'bare').length, mkHit = mk.filter(v => (MKTAGS[v] || '').split(' ').some(t => tags.includes(t))).length;
-  const beauty = clamp(worn / 7 * .5 + Math.min(mkHit, 3) / 3 * .5);
-  const detail = clamp(acc.length / 4 * .7 + (loud ? .3 : .1));
-  return { theme, colour, beauty, detail };
+  const beauty = clamp(worn / 7 * .3 + Math.min(mkHit, 2) / 2 * .7), detail = clamp(acc.filter(s => fit(ITEM[L[s].id])).length / 3);
+  return { theme, style, colour, beauty, detail, on, off };
+}
+// Out of 100: the outfit's theme match is 80, on-theme makeup 6, on-theme extras 5 and the walk 9
+const showScore = (q, walk) => q.theme * 80 + q.beauty * 6 + q.detail * 5 + walk * 9;
+// Looks that arrive from other players are rebuilt from known parts only
+function cleanLook(o) {
+  const L = freshLook(), has = (a, k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(a, k), hex = (v, d) => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) ? v : d;
+  if (!o || typeof o !== 'object') return L;
+  if (has(SHAPES, o.shape)) L.shape = o.shape; if (has(HAIR, o.hair)) L.hair = o.hair; for (const k of ['skin', 'eye', 'hairColor']) L[k] = hex(o[k], L[k]);
+  for (const s of CLOTHES.concat(ACCS)) { const p = o[s]; if (p === null) L[s] = null; else if (p && has(ITEM, p.id) && ITEM[p.id].slot === s) L[s] = { id: p.id, c: hex(p.c, ITEM[p.id].c), p: has(PATTERNS, p.p) ? p.p : 'solid', c2: hex(p.c2, null) }; }
+  if (!L.dress) { L.top = L.top || wear('tee'); L.bottom = L.bottom || wear('jeans'); }
+  const m = o.mk && typeof o.mk === 'object' ? o.mk : {}; for (const q of MAKEUP) { if (has(q.o, m[q.k])) L.mk[q.k] = m[q.k]; if (q.c) L.mk[q.c] = hex(m[q.c], L.mk[q.c]); }
+  return L;
 }

@@ -10,6 +10,7 @@ const fresh = () => ({ at: 0, name: 'You', money: 400, fame: 0, owned: [], look:
 let S = fresh(), cloud = null, cloudReady = false, saveT = 0, writing = false, dirty = false;
 const valid = o => { if (!o || typeof o !== 'object' || !o.look) return null; const n = Object.assign(fresh(), o), fix = L => { const f = freshLook(), q = Object.assign(f, L, { mk: Object.assign(f.mk, L.mk) }); for (const s of CLOTHES.concat(ACCS)) if (q[s] && !ITEM[q[s].id]) q[s] = null; if (!HAIR[q.hair]) q.hair = 'straight'; if (!q.dress && !q.top) q.top = wear('tee'); if (!q.dress && !q.bottom) q.bottom = wear('jeans'); return q; }; n.look = fix(n.look); n.saves = [0, 1, 2].map(i => n.saves && n.saves[i] ? fix(n.saves[i]) : null); n.money = Math.max(0, +n.money || 0); n.fame = Math.max(0, +n.fame || 0); n.song = TRACKS[n.song] ? n.song : -1; if (!['speakers', 'all', 'off'].includes(n.place)) n.place = 'speakers'; n.name = String(n.name).slice(0, 16); return n; };
 try { S = valid(JSON.parse(localStorage.getItem(KEY))) || S; } catch (e) { }
+{ const m = /[#&]save=([^&]+)/.exec(location.hash); if (m) { if (!S.at) try { const o = valid(JSON.parse(decodeURIComponent(escape(atob(m[1]))))); if (o) S = o; } catch (e) { } try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { } } }
 function save() { S.at = Date.now(); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { } dirty = true; clearTimeout(saveT); saveT = setTimeout(push, 1500); }
 async function push() { if (!cloudReady || writing || !dirty) return; writing = true; dirty = false; try { await cloud.set(copy(S)); } catch (e) { dirty = true; } writing = false; if (dirty) saveT = setTimeout(push, 8000); }
 (async () => {
@@ -112,12 +113,13 @@ function enter(p) {
   if (p.tab) fade(() => openStudio(p.tab)); else if (p.id === 'hall') hallMenu(); else gameMenu(p.id);
 }
 function toTown() {
+  if (FS) { Net.send({ k: 'out' }); if (Net.host) Net.send({ k: 'stop' }); FS = null; } if (Snd.pin && Snd.cur !== S.song) Snd.song(S.song);
   cancel(); for (const d of extras) d.dispose(); extras = []; clearCoins(); act = null; walkCam = null; press = () => { }; me.root.visible = true; $('poses').style.gridTemplateColumns = ''; mode = 'town'; grab(); go(town); me.pose = null; me.apply(S.look); $('bar').style.left = ''; shift(0, 0); cam.fov = 42; cam.updateProjectionMatrix();
   show('emotes'); Snd.music('town'); hud(); setHud(true);
 }
-const setHud = v => { for (const i of ['bMap', 'bMenu']) $(i).hidden = !v; };
+const setHud = v => { for (const i of ['bMap', 'bMenu', 'bFriends']) $(i).hidden = !v; };
 const PADE = [[12, 'wave', '↑'], [15, 'dance', '→'], [1, 'twirl', '○'], [13, 'vogue', '↓'], [14, 'kiss', '←'], [2, 'cheer', '□']], drawEmotes = () => { $('emotes').innerHTML = [['wave', 'Wave'], ['dance', 'Dance'], ['twirl', 'Twirl'], ['vogue', 'Vogue'], ['kiss', 'Blow kiss'], ['cheer', 'Cheer']].map(([k, n]) => `<button data-e="${k}">${pad.on ? `<kbd>${PADE.find(q => q[1] === k)[2]}</kbd>` : ''}${n}</button>`).join(''); }; drawEmotes();
-const emote = k => { me.play(k, k === 'dance' ? 7 : 2.6); Snd.fx('wear'); };
+const emote = k => { Net.send({ k: 'e', e: k }); me.play(k, k === 'dance' ? 7 : 2.6); Snd.fx('wear'); };
 $('emotes').onclick = e => { const b = e.target.closest('button'); if (b) { emote(b.dataset.e); grab(); } };
 on('bMap', () => { modal(`<h2>Places</h2><p>Walk there, or hop straight to the door.</p><div class="list">${PLACES.map((p, i) => `<button data-i="${i}"><b>${p.n}</b><em>Go</em><span>${p.act}</span></button>`).join('')}</div><div class="row"><button data-x>Close</button></div>`); });
 on('bQuit', () => fade(toTown));
@@ -128,8 +130,10 @@ on('bMenu', () => modal(`<h2>${esc(S.name)}</h2><p>${S.shows} shows walked, ${S.
 $('card').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return; Snd.fx('tap');
   if ($('nm')) { S.name = $('nm').value.trim().slice(0, 16) || 'You'; save(); }
+  if (b.dataset.net) netClick(b.dataset.net, b.dataset.v);
   if (b.id === 'bFull') { $('modal').hidden = true; full(!fsOn(), true); }
   if (b.dataset.x !== undefined) $('modal').hidden = true;
+  if (b.dataset.pend !== undefined) goRoom();
   if (b.dataset.i !== undefined) { const p = PLACES[b.dataset.i]; $('modal').hidden = true; fade(() => { P.x = p.dx; P.z = p.dz; P.a = Math.atan2(p.x - p.dx, p.z - p.dz); orbit.a = P.a + PI; collide(P); }); }
   if (b.id === 'wipe') { if (b.dataset.sure) { const n = S.name, m = S.sound; S = fresh(); S.name = n; S.sound = m; S.met = true; save(); toTown(); } else { b.dataset.sure = 1; b.textContent = 'Erase everything?'; } }
   if (b.dataset.place) { S.place = Snd.place = b.dataset.place; Snd.route(); save(); $('songs').outerHTML = songs(); }
@@ -210,7 +214,7 @@ function studioFrame(dt) {
 }
 
 /* ---------- runway shows ---------- */
-function hallMenu() { modal(`<h2>Pick a show</h2><p>You get a theme, style a look for it, then walk against three rivals.</p><div class="list">${SHOWS.map((s, i) => { const lock = S.fame < s.fame, poor = S.money < s.fee; return `<button data-show="${i}" ${lock || poor ? 'disabled' : ''}><b>${s.n}</b><em>${cash(s.prize[0])}</em><span>${s.d}</span><i>${lock ? `Needs ${s.fame} fame` : s.fee ? cash(s.fee) + ' entry' : 'Free'}</i></button>`; }).join('')}</div><label class="c"><input type="checkbox" id="relax" ${S.relaxed ? 'checked' : ''}>No timer while I style</label>${songs()}<div class="row"><button data-x>Not now</button></div>`); }
+function hallMenu() { modal(`<h2>Pick a show</h2><p>You get a theme. The outfit that fits it best wins, so dress for it, then walk against three rivals.</p>${Net.on ? '<div class="row" style="margin:0 0 12px"><button class="go" data-net="room">Walk a show with your friends</button></div>' : ''}<div class="list">${SHOWS.map((s, i) => { const lock = S.fame < s.fame, poor = S.money < s.fee; return `<button data-show="${i}" ${lock || poor ? 'disabled' : ''}><b>${s.n}</b><em>${cash(s.prize[0])}</em><span>${s.d}</span><i>${lock ? `Needs ${s.fame} fame` : s.fee ? cash(s.fee) + ' entry' : 'Free'}</i></button>`; }).join('')}</div><label class="c"><input type="checkbox" id="relax" ${S.relaxed ? 'checked' : ''}>No timer while I style</label>${songs()}<div class="row"><button data-x>Not now</button></div>`); }
 let lastTheme = null;
 function startShow(i) {
   const s = SHOWS[i]; if (S.money < s.fee || S.fame < s.fame) return; if (s.fee) pay(-s.fee); $('modal').hidden = true;
@@ -220,21 +224,22 @@ function startShow(i) {
 const POSEB = [['hip', 'Hand on hip'], ['power', 'Power stance'], ['vogue', 'Vogue'], ['peace', 'Peace'], ['kiss', 'Blow a kiss'], ['star', 'Big star']], MARKS = [-2.5, 2.5, 7.8];
 const heart = f => `<svg viewBox="0 0 40 40"><path d="M20 35C4 24 2 16 5 10c4-7 12-5 15 1 3-6 11-8 15-1 3 6 1 14-15 25z" fill="${f ? '#e3372e' : '#f6d0da'}"/></svg>`;
 let walkCam = null, act = null;
-async function strut(d, name, player) { // one trip down the runway
-  d.pose = null; const o = act = { d, z: -10.5, v: 0, name, player, hits: [], next: 0, hold: 0 }; d.root.position.set(0, 0, -10.5); d.root.rotation.y = 0;
-  const stop = player ? MARKS : [2.5, 7.8];
+async function strut(d, name, player, friend) { // one trip down the runway
+  d.pose = null; const o = act = { d, z: -10.5, v: 0, name, player, hits: [], fixed: !!FS }; d.root.position.set(0, 0, -10.5); d.root.rotation.y = 0;
+  const stop = player || friend ? MARKS : [2.5, 7.8];
   for (let i = 0; i < stop.length; i++) {
     o.v = 1.9; o.mark = stop[i]; o.tried = null; await until(() => o.z >= stop[i] || o.skip); if (o.skip) return; o.v = 0;
     if (player) {
       await wait(.38); $('ring').hidden = true; const h = o.tried; let g = 0, word = 'Missed the mark';
       if (h) { const e = Math.abs(h.e); g = e < .16 ? 1 : e < .38 ? .75 : .4; word = g === 1 ? 'Perfect!' : g > .7 ? 'Great!' : 'Off beat'; if (o.hits.some(q => q.k === h.k)) { g *= .7; word += ' Same pose'; } } else d.play('hip', 1.3);
       o.hits.push({ k: h && h.k, g }); toast(word); Snd.fx(g === 1 ? 'perfect' : g ? 'good' : 'no'); stage.userData.hype = .3 + g * .7; await wait(1.1);
-    } else { d.play(pick(Object.keys(POSES).slice(0, 6)), 1.5); Snd.fx('shutter'); await wait(1.45); }
+    } else if (friend) await wait(1.48); // their poses arrive over the network
+    else { d.play(pick(Object.keys(POSES).slice(0, 6)), 1.5); Snd.fx('shutter'); await wait(1.45); }
     if (o.skip) return;
   }
   Snd.fx('cheer'); stage.userData.hype = 1; if (player) { d.play('wave', 1.6); await wait(1.7); }
 }
-function tryPose(i) { const o = act; if (!o || !o.player || o.tried || !o.mark) return; const e = (o.mark - o.z) / 1.9; if (e > 1.1) return; o.tried = { k: POSEB[i][0], e: o.v ? e : -(time - o.at) }; o.d.play(POSEB[i][0], 1.5 + Math.max(0, e)); Snd.fx('shutter'); }
+function tryPose(i) { const o = act; if (!o || !o.player || o.tried || !o.mark) return; const e = (o.mark - o.z) / 1.9; if (e > 1.1) return; o.tried = { k: POSEB[i][0], e: o.v ? e : -(time - o.at) }; o.d.play(POSEB[i][0], 1.5 + Math.max(0, e)); Snd.fx('shutter'); if (FS) Net.send({ k: 'ps', p: i }); }
 async function runway(s, tier, th) {
   mode = 'show'; go(stage); show(); setHud(false); shift(0, 0); $('bar').style.left = ''; cam.fov = 36; stage.userData.podium.visible = false; stage.userData.screen(th.n, s.n, th.cs[0] === '#ffffff' ? [th.cs[1], th.cs[2], '#fff'] : th.cs); Snd.music('show'); me.apply(S.look); me.root.visible = false;
   const names = NAMES.slice().sort(() => Math.random() - .5), field = [0, 1, 2].map(i => ({ n: names[i], look: randomLook(th, s.q + (Math.random() - .5) * .2), rate: 3 }));
@@ -242,20 +247,23 @@ async function runway(s, tier, th) {
   toast(s.n); await wait(1);
   for (const r of field) {
     r.d.root.visible = true; bar(r.n, 'Tap the runway to skip ahead'); stage.userData.hype = .35; await strut(r.d, r.n);
-    let done = false; $('rate').hidden = false; const draw = n => $('rate').innerHTML = `<b>What do you give ${esc(r.n)}?</b><div>${[1, 2, 3, 4, 5].map(i => `<button aria-label="${i} hearts" data-r="${i}">${heart(i <= n)}</button>`).join('')}</div>`; draw(0);
+    let done = false; $('rate').hidden = false; const draw = n => $('rate').innerHTML = `<b>Does ${esc(r.n)} fit ${th.n}?</b><div>${[1, 2, 3, 4, 5].map(i => `<button aria-label="${i} hearts" data-r="${i}">${heart(i <= n)}</button>`).join('')}</div>`; draw(0);
     $('rate').onclick = e => { const b = e.target.closest('button'); if (!b || done) return; done = true; r.rate = +b.dataset.r; draw(r.rate); Snd.fx('good'); }; r.d.play('peace', 9); await until(() => done); await wait(.45); $('rate').hidden = true; r.d.root.visible = false;
   }
   $('bar').hidden = true; toast('Your turn!'); await wait(1.1); me.root.visible = true; bar(S.name, 'Hit a pose when the rings meet. Mix them up.');
   $('poses').innerHTML = POSEB.map(([k, n], i) => `<button data-p="${i}">${touch ? '' : `<kbd>${i + 1}</kbd>`}${n}</button>`).join(''); drawPoseKeys(); $('poses').hidden = false; await strut(me, S.name, true); $('poses').hidden = true; const hits = act.hits; act = null;
   // scoring
-  const total = (q, r, extra) => q.theme * 38 + q.colour * 18 + q.beauty * 18 + q.detail * 11 + r * 15 + extra;
-  const mq = scoreLook(S.look, th), mr = hits.reduce((a, h) => a + h.g, 0) / 3, table = field.map(f => ({ n: f.n, d: f.d, v: clamp(total(scoreLook(f.look, th), .5 + Math.random() * .4, (f.rate - 3) * 1.5), 5, 99) })); table.push({ n: S.name, d: me, me: true, v: clamp(total(mq, mr, 0), 5, 100) }); table.sort((a, b) => b.v - a.v);
-  const pos = table.findIndex(t => t.me), prize = s.prize[pos], fame = Math.round([6, 4, 2, 1][pos] * (1 + tier * .6)); S.shows++; if (!pos) S.wins++; S.fame += fame; pay(prize, true);
+  const mq = scoreLook(S.look, th), mr = hits.reduce((a, h) => a + h.g, 0) / 3, table = field.map(f => { const q = scoreLook(f.look, th); return { n: f.n, d: f.d, m: q.theme, v: clamp(showScore(q, .5 + Math.random() * .4) + (f.rate - 3), 5, 99) }; }); table.push({ n: S.name, d: me, me: true, m: mq.theme, v: clamp(showScore(mq, mr), 5, 100) }); table.sort((a, b) => b.v - a.v);
+  await finale(table, s.prize, 1 + tier * .6, th, mq, mr, hallMenu);
+}
+// The podium, the prizes and what the judges thought. table is sorted, best first
+async function finale(table, prizes, mult, th, mq, mr, again) {
+  const pos = table.findIndex(t => t.me), prize = prizes[pos], fame = Math.round([6, 4, 2, 1][pos] * mult); S.shows++; if (!pos) S.wins++; S.fame += fame; pay(prize, true);
   walkCam = 'podium'; stage.userData.podium.visible = true; $('bar').hidden = true; stage.userData.hype = 1; [[0, .75], [-1.5, .5], [1.5, .28]].forEach(([x, y], i) => { const t = table[i]; t.d.root.visible = true; t.d.root.position.set(x, y, -10.6); t.d.root.rotation.y = -x * .12; t.d.pose = null; t.d.play(i ? 'clap' : 'cheer', 60); }); const l = table[3]; l.d.root.visible = true; l.d.root.position.set(3, 0, -10.2); l.d.root.rotation.y = -.4; l.d.pose = null; l.d.play('clap', 60);
   stage.userData.screen(table[0].n + ' wins!', th.n, ['#e3372e', '#ffc93d', '#fff']); confetti(); Snd.fx('cheer'); Snd.fx(pos ? 'good' : 'win'); await wait(3.4);
-  const say = (v, a) => a[v > .75 ? 0 : v > .42 ? 1 : 2], J = [['Theme', mq.theme, ['You read the brief perfectly.', 'I see the idea. Push it further.', `Look for ${th.hint.toLowerCase()}.`]], ['Colour', mq.colour, ['A dream palette.', 'Nice, but try two or three of the theme colours.', 'The colours are fighting. Pick two or three.']], ['Beauty', mq.beauty, ['That face belongs on a cover.', 'Pretty! Go bolder with the makeup.', 'Your makeup needs more. Try eyes, lashes and a lip.']], ['Details', mq.detail, ['Every detail lands.', 'One more extra would finish it.', 'It wants a hat, a bag or some jewellery.']], ['Runway', mr, ['Pure star power.', 'Good walk. Sharpen the timing.', 'Pose right as the rings meet.']]];
-  modal(`<h2>${['You won!', 'Second place', 'Third place', 'Fourth this time'][pos]}</h2><p>You earned ${cash(prize)} and ${fame} fame.</p><div class="rank">${table.map((t, i) => `<div class="${t.me ? 'me' : ''}"><b>${i + 1}</b><span>${esc(t.n)}</span><b>${t.v.toFixed(1)}</b><span>${cash(s.prize[i])}</span></div>`).join('')}</div><div class="jud">${J.map(([n, v, a]) => `<div><b><span>${n}</span><span>${(v * 10).toFixed(1)}</span></b><u><i style="width:${v * 100}%"></i></u>${say(v, a)}</div>`).join('')}</div><div class="row"><button class="go" data-do="town">Back to town</button><button data-do="next">Another show</button></div>`, true);
-  modal.next = () => fade(() => { toTown(); hallMenu(); });
+  const say = (v, a) => a[v > .75 ? 0 : v > .42 ? 1 : 2], J = [['Style', mq.style, ['You read the brief perfectly.', 'I see the idea. Push it further.', `Look for ${th.hint.toLowerCase()}.`]], ['Theme colours', mq.colour, ['The palette is spot on.', 'Close. Bring in more of the theme colours.', 'These colours belong to another show.']], ['Makeup', mq.beauty, ['That face tells the same story.', 'Pretty! Tie it closer to the theme.', 'Pick makeup that suits the theme.']], ['Extras', mq.detail, ['Every detail belongs.', 'One more piece on theme would help.', 'Add a hat, bag or jewellery that fits the theme.']], ['Runway', mr, ['Pure star power.', 'Good walk. Sharpen the timing.', 'Pose right as the rings meet.']]];
+  modal(`<h2>${['You won!', 'Second place', 'Third place', 'Fourth this time'][pos]}</h2><p>Your outfit was a <b>${Math.round(mq.theme * 100)}% match</b> for ${th.n}. You earned ${cash(prize)} and ${fame} fame.</p><div class="rank">${table.map((t, i) => `<div class="${t.me ? 'me' : ''}"><b>${i + 1}</b><span>${esc(t.n)}<small>${Math.round(t.m * 100)}% on theme</small></span><b>${t.v.toFixed(1)}</b><span>${cash(prizes[i])}</span></div>`).join('')}</div><p class="fit">${mq.on.length ? `<b>On theme:</b> ${mq.on.join(', ')}. ` : ''}${mq.off.length ? `<b>Off theme:</b> ${mq.off.join(', ')}. ` : ''}<b>Theme colours:</b> ${th.cs.map(c => `<i style="background:${c}"></i>`).join('')}</p><div class="jud">${J.map(([n, v, a]) => `<div><b><span>${n}</span><span>${(v * 10).toFixed(1)}</span></b><u><i style="width:${v * 100}%"></i></u>${say(v, a)}</div>`).join('')}</div><div class="row"><button class="go" data-do="town">Back to town</button><button data-do="next">Another show</button></div>`, true);
+  modal.next = () => fade(() => { toTown(); again(); });
 }
 $('poses').onclick = e => { const b = e.target.closest('button'); if (b) tryPose(+b.dataset.p); };
 function showFrame(dt) {
@@ -320,6 +328,7 @@ let drag = null, zoom = 1, pinch = 0; const ptr = new Map();
 const keyOf = e => e.code || (e.key === ' ' ? 'Space' : /^[a-z]$/i.test(e.key) ? 'Key' + e.key.toUpperCase() : e.key);
 let wasOpen = false; const grab = () => { try { window.focus(); $('view').focus({ preventScroll: true }); } catch (e) { } }; // the game must hold the keyboard for the arrows to work
 addEventListener('keydown', e => {
+  if (e.target.id === 'jc') { if (e.key === 'Enter') { e.preventDefault(); netClick('join'); } return; }
   if (e.target.id === 'nm' && (e.key === 'Enter' || e.key === 'Escape')) { const x = $('card').querySelector('[data-x]'); if (x) { e.preventDefault(); x.click(); } return; }
   if (!$('modal').hidden && e.target.matches && e.target.matches('input')) return; const code = keyOf(e); if (/^(Arrow|Space)/.test(code) && mode !== 'title' && $('modal').hidden && !e.target.closest('#studio')) e.preventDefault(); if (e.repeat && keys[code]) return; keys[code] = true;
   if (e.code === 'Escape' && !$('modal').hidden && $('card').querySelector('[data-x]')) $('modal').hidden = true;
@@ -328,12 +337,121 @@ addEventListener('keydown', e => {
 });
 addEventListener('keyup', e => { keys[keyOf(e)] = false; }); addEventListener('blur', () => { for (const k in keys) keys[k] = false; vpClear(); });
 const cv = $('view');
-cv.addEventListener('pointerdown', e => { Snd.start(); grab(); ptr.set(e.pointerId, [e.clientX, e.clientY]); drag = e.pointerId; try { cv.setPointerCapture(e.pointerId); } catch (x) { } if (mode === 'show' && act && !act.player) act.skip = true; });
+cv.addEventListener('pointerdown', e => { Snd.start(); grab(); ptr.set(e.pointerId, [e.clientX, e.clientY]); drag = e.pointerId; try { cv.setPointerCapture(e.pointerId); } catch (x) { } if (mode === 'show' && act && !act.player && !act.fixed) act.skip = true; });
 cv.addEventListener('pointermove', e => { const p = ptr.get(e.pointerId); if (!p) return; const dx = e.clientX - p[0], dy = e.clientY - p[1]; p[0] = e.clientX; p[1] = e.clientY; if (ptr.size === 2) { const [a, b] = [...ptr.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) wheel(pinch / d); pinch = d; return; } if (mode === 'town' || mode === 'dash') { orbit.a -= dx * .006; orbit.p = clamp(orbit.p + dy * .004, .02, 1.1); } else spin += dx * .01; });
 addEventListener('pointerdown', () => { usePad(false); if (mode !== 'title' && !paused()) Snd.start(); }, true); addEventListener('keydown', () => { usePad(false); if (mode !== 'title' && !paused()) Snd.start(); }, true);
 const lift = e => { ptr.delete(e.pointerId); pinch = 0; if (!ptr.size) drag = null; }; cv.addEventListener('pointerup', lift); cv.addEventListener('pointercancel', lift);
 const wheel = k => { if (mode === 'town' || mode === 'dash') orbit.d = clamp(orbit.d * k, 2.2, 10); else zoom = clamp(zoom * k, .55, 1.6); }; cv.addEventListener('wheel', e => { e.preventDefault(); wheel(1 + e.deltaY * .001); }, { passive: false });
 $('near').onclick = () => enter(nearP);
+
+/* ---------- friends: a shared town, and shows you walk together ---------- */
+// Everyone styles the same theme, then all screens play the same show. The host keeps it in step: it hands out the line-up, says who walks next and adds up the scores
+const FPRIZE = [300, 200, 120, 80], pals = new Map(), sent = { t: 0, s: '' }; let FS = null, pickTheme = -1, roomNote = '';
+Net.hello = () => ({ n: S.name === 'You' ? 'Player' : S.name, look: S.look });
+const palName = id => { const p = Net.players.get(id); return p ? p.n : 'Your friend'; }, isPose = k => Object.prototype.hasOwnProperty.call(POSES, k), nums = (v, a, b) => Number.isFinite(+v) ? clamp(+v, a, b) : 0;
+const ready = v => { if (Net.ready === v) return; Net.ready = v; Net.send({ k: 'rd', v }); roomDraw(); };
+function dropPal(id) { const p = pals.get(id); if (!p) return; p.doll.dispose(); p.tag.remove(); pals.delete(id); }
+function addPal(q) { dropPal(q.id); const a = q.id * 1.6, tag = document.createElement('div'); tag.className = 'tag'; tag.textContent = q.n; tag.hidden = true; document.body.append(tag); const d = new Doll(q.look, { hi: !touch }); d.root.visible = false; town.add(d.root); pals.set(q.id, { doll: d, tag, x: a, z: 11, y: 0, a: PI, v: 0, tx: a, tz: 11, ty: 0, ta: PI, in: false }); }
+function syncPals() { for (const id of [...pals.keys()]) if (!Net.players.has(id)) dropPal(id); for (const p of Net.players.values()) if (!pals.has(p.id)) addPal(p); }
+Net.onChange = () => { if (!town) return; syncPals(); $('bFriends').querySelector('b').textContent = Net.on ? Net.players.size + 1 : ''; $('bFriends').classList.toggle('on', Net.on); roomDraw(); };
+Net.onJoin = p => { toast(p.n + ' joined'); Snd.fx('good'); sent.s = ''; }; Net.onLeave = p => { if (!p) return; toast(p.n + ' left'); if (FS) FS.out.add(p.id); };
+Net.onStatus = t => { if (!$('nS')) modal('<h2>Play with friends</h2><p id="nS"></p><div class="row"><button data-net="leave">Cancel</button></div>'); $('nS').textContent = t; };
+Net.onLost = (t, code) => { const busy = FS || mode === 'show'; FS = null; if (busy) toTown(); modal(`<h2>Play with friends</h2><p id="nL"></p><div class="row">${code ? `<button class="go" data-net="join" data-v="${esc(code)}">Try again</button>` : ''}<button ${code ? '' : 'class="go"'} data-x>OK</button></div>`); $('nL').textContent = t; };
+Net.onMsg = (f, m, p) => {
+  const q = pals.get(f), k = m.k;
+  if (k === 'p' && q) { const first = !q.in; Object.assign(q, { tx: nums(m.x, -31, 31), tz: nums(m.z, -31, 31), ty: nums(m.y, 0, 3), ta: nums(m.a, -1e4, 1e4), v: nums(m.v, 0, 7), in: !!m.i }); if (first && q.in) { q.x = q.tx; q.z = q.tz; q.a = q.ta; } }
+  if (k === 'e' && q && isPose(m.e)) q.doll.play(m.e, m.e === 'dance' ? 7 : 2.6); if (k === 'l' && q) q.doll.apply(p.look); if (k === 'n' && q) q.tag.textContent = p.n;
+  if (k === 'start' && Net.host) callShow(); if (k === 'out' && FS) FS.out.add(f);
+  if (k === 'ps' && FS && FS.line && act && FS.line[FS.at] && FS.line[FS.at].id === f && POSEB[m.p]) { act.d.play(POSEB[m.p][0], 1.5); Snd.fx('shutter'); }
+  if (Net.host && FS) { if (k === 'lk') FS.looks.set(f, cleanLook(m.look)); if (k === 'h') FS.walk.set(f, nums(m.g, 0, 1)); if (k === 'rt') vote(f, m.i, m.r); }
+  if (!Net.host && f === 0) { if (k === 'go') showCalled(m); if (FS && k === 'run' && Array.isArray(m.line)) { FS.song = m.song | 0; lineUp(m.line); } if (FS && k === 'w') FS.step = m.i | 0; if (FS && k === 'end' && Array.isArray(m.table)) FS.table = m.table; if (FS && k === 'stop') { FS = null; fade(toTown); toast('The show was stopped'); } }
+};
+const vote = (f, i, r) => { const l = FS.votes[i | 0]; if (l && FS.line[i | 0].id !== f) l.set(f, nums(r, 1, 5)); };
+
+// the room panel
+function roomDraw() { if ($('room')) $('room').outerHTML = roomHTML(); }
+function roomHTML() {
+  const all = [{ id: Net.id, n: Net.hello().n + ' (you)', ready: Net.ready }, ...Net.players.values()].sort((a, b) => a.id - b.id), set = all.length > 1 && all.every(p => p.ready), T = Net.host ? `<h3 style="margin:16px 0 8px">Theme</h3><div class="ch"><button data-net="theme" data-v="-1" aria-pressed="${pickTheme < 0}">Surprise us</button>${THEMES.map((t, i) => `<button data-net="theme" data-v="${i}" aria-pressed="${pickTheme === i}">${t.n}</button>`).join('')}</div>` : '';
+  return `<div id="room"><div class="rank">${all.map(p => `<div class="${p.ready ? 'me' : ''}"><b>${p.id + 1}</b><span>${esc(p.n)}</span><span></span><span>${p.ready ? 'Ready' : 'Not ready'}</span></div>`).join('')}</div>
+${Net.host ? `<div class="inv"><input type="text" id="ilink" readonly aria-label="Invite link" value="${esc(Net.url())}"><button class="${all.length > 1 ? '' : 'go'}" data-net="copy" id="icopy">${roomNote || 'Copy invite link'}</button></div>` : ''}${T}
+<p style="margin:14px 0 0">${all.length < 2 ? 'Send the link to up to three friends. It opens straight into this town, and they need no account.' : set ? 'Everyone is ready. Any of you can start.' : 'When everyone is ready, any of you can start a show. It is free to enter. You all get the same theme and four minutes, and the outfit that fits it best wins.'}</p>
+<div class="row"><button class="${set ? '' : 'go'}" data-net="ready" aria-pressed="${!!Net.ready}">${Net.ready ? 'Not ready yet' : 'Ready for a show'}</button><button class="${set ? 'go' : ''}" data-net="start" ${set ? '' : 'disabled'}>Start the show</button></div></div>`;
+}
+function friendsMenu() {
+  if (Net.on) return modal(`<h2>Your room, ${Net.code}</h2><label class="f">Your runway name<input type="text" id="nm" maxlength="14" value="${esc(S.name)}"></label>${roomHTML()}<div class="row"><button data-x>Back to the street</button><button data-net="leave">Leave the room</button></div>`);
+  if (Net.ok) return modal(`<h2>Play with friends</h2><p>Walk around town together, then take on the same runway theme. One of you opens a room and sends the link, and up to three friends just open it. Nobody needs an account.</p><div class="row"><button class="go" data-net="open">Open a room</button></div><label class="f" style="margin-top:18px">Or join with a code<input type="text" id="jc" maxlength="8" autocomplete="off" placeholder="Room code"></label><div class="row"><button data-net="join">Join</button><button data-x>Not now</button></div>`);
+  let h = ''; try { h = '#save=' + btoa(unescape(encodeURIComponent(JSON.stringify(S)))); } catch (e) { }
+  modal(`<h2>Play with friends</h2><p>Playing together happens on the game’s own page, not inside Claude. This opens it in a new tab with a room ready, and you send the invite link from there.</p><p>Your look, clothes and money come with you the first time. After that, each place keeps its own save.</p><div class="row"><a class="btn go" href="${Net.HOME}?host=1${h}" target="_blank" rel="noopener">Open a room</a><button data-x>Not now</button></div>`);
+}
+const goRoom = () => { if (friendsMenu.after) { friendsMenu.after = false; friendsMenu(); } else if (Net.askRoom) { const c = Net.askRoom; Net.askRoom = ''; roomOpen(Net.join(c)); } else if (Net.askHost) { Net.askHost = false; roomOpen(Net.open()); } }, roomOpen = p => p.then(() => { if (Net.on) { sent.s = ''; friendsMenu(); } });
+async function sendLink() {
+  const u = Net.url(); let ok = false; if (navigator.share && touch) try { await navigator.share({ title: 'Strut Street', text: 'Meet me on the runway', url: u }); return; } catch (e) { if (e && e.name === 'AbortError') return; }
+  try { await navigator.clipboard.writeText(u); ok = true; } catch (e) { const f = $('ilink'); if (f) { f.focus(); f.select(); try { ok = document.execCommand('copy'); } catch (x) { } } }
+  roomNote = ok ? 'Copied' : 'Select the link to copy it'; if ($('icopy')) $('icopy').textContent = roomNote; clearTimeout(sendLink.t); sendLink.t = setTimeout(() => { roomNote = ''; if ($('icopy')) $('icopy').textContent = 'Copy invite link'; }, 3000);
+}
+function netClick(a, v) {
+  if (a === 'room') friendsMenu(); if (a === 'open') roomOpen(Net.open()); if (a === 'join') { const c = Net.cleanCode(v || ($('jc') && $('jc').value)); if (c) roomOpen(Net.join(c)); else if ($('jc')) $('jc').focus(); }
+  if (a === 'copy') sendLink(); if (a === 'theme') { pickTheme = +v; roomDraw(); } if (a === 'ready') ready(!Net.ready); if (a === 'leave') { $('modal').hidden = true; Net.leave(); } if (a === 'start') { if (Net.host) callShow(); else Net.send({ k: 'start' }); }
+}
+on('bFriends', friendsMenu); $('pals').onclick = () => { friendsMenu.after = true; $('play').click(); };
+
+// a show together
+function callShow() {
+  if (!Net.host || FS || !Net.ready || !Net.players.size || [...Net.players.values()].some(p => !p.ready)) return;
+  let t = pickTheme; if (t < 0) do t = Math.floor(Math.random() * THEMES.length); while (THEMES[t] === lastTheme); const m = { k: 'go', th: t, ids: [0, ...Net.players.keys()] }; Net.send(m); showCalled(m); play(directShow(FS));
+}
+function showCalled(m) {
+  const th = THEMES[m.th | 0]; if (!th || !Array.isArray(m.ids)) return; if (mode === 'studio' && !brief) { strip(draft); S.look = copy(draft); save(); }
+  cancel(); lastTheme = th; $('modal').hidden = true; const F = FS = { th, ids: m.ids.slice(0, 4).map(Number), looks: new Map(), walk: new Map(), out: new Set(), votes: [], line: null, step: -1, at: -1, done: -1, table: null, song: 0 }; ready(false); for (const p of Net.players.values()) p.ready = false;
+  fade(() => { if (FS !== F) return; for (const d of extras) d.dispose(); extras = []; clearCoins(); act = null; walkCam = null; me.root.visible = true; $('lanes').hidden = true; cam.fov = 34; openStudio('dress', { theme: th, secs: 240, done: () => styled(F) }); toast(th.n); });
+}
+function styled(F) { if (FS !== F) return toTown(); brief = null; F.looks.set(Net.id, copy(S.look)); if (!Net.host) Net.send({ k: 'lk', look: S.look }); me.apply(S.look); mode = 'copy'; tab = 'body'; spin = 0; shift(0, 0); show('bar'); $('bar').style.left = ''; bar('You are ready', 'Waiting for your friends to finish styling'); me.play('hip', 6); }
+function lineUp(line) { const F = FS; F.line = line.slice(0, 4).map(w => ({ id: w.id | 0, n: String(w.n).slice(0, 14), look: cleanLook(w.look) })); F.votes = F.line.map(() => new Map()); fade(() => { if (FS === F) { if (mode === 'studio') { strip(draft); S.look = copy(draft); save(); } brief = null; clockEnd = 0; play(friendShow(F)); } }); }
+const absent = (F, id) => F.out.has(id) || id !== Net.id && !Net.players.has(id);
+async function directShow(F) { // host only
+  const t0 = time; await until(() => F.ids.every(i => F.looks.has(i) || absent(F, i)) || time > t0 + 262);
+  const line = F.ids.filter(i => !absent(F, i)).map(i => ({ id: i, n: i ? palName(i) : Net.hello().n, look: F.looks.get(i) || (i ? Net.players.get(i).look : S.look) })), names = NAMES.slice().sort(() => Math.random() - .5);
+  while (line.length < 4) line.push({ id: -1, n: names.pop(), look: randomLook(F.th, .55) }); line.sort((a, b) => (a.id < 0 ? 0 : 1) - (b.id < 0 ? 0 : 1) || Math.random() - .5);
+  F.song = Snd.cur; Net.send({ k: 'run', line, song: F.song }); lineUp(line); await wait(2.4);
+  for (let i = 0; i < 4; i++) {
+    const w = F.line[i]; F.step = i; Net.send({ k: 'w', i }); await until(() => F.done >= i); const t = time;
+    await until(() => (w.id < 0 || absent(F, w.id) || F.walk.has(w.id)) && F.ids.every(q => q === w.id || absent(F, q) || F.votes[i].has(q)) || time > t + 18); await wait(.6);
+  }
+  const table = F.line.map((w, i) => { const q = scoreLook(w.look, F.th), v = [...F.votes[i].values()], r = w.id < 0 ? .55 + Math.random() * .3 : F.walk.get(w.id) || 0, fans = v.length ? v.reduce((a, b) => a + b, 0) / v.length : 3; return { i, v: clamp(showScore(q, r) * .9 + fans * 2, 5, 100) }; }).sort((a, b) => b.v - a.v);
+  Net.send({ k: 'end', table }); F.table = table;
+}
+async function friendShow(F) {
+  mode = 'show'; go(stage); show(); setHud(false); shift(0, 0); $('bar').style.left = ''; cam.fov = 36; stage.userData.podium.visible = false; stage.userData.screen(F.th.n, 'Friends show', F.th.cs[0] === '#ffffff' ? [F.th.cs[1], F.th.cs[2], '#fff'] : F.th.cs);
+  Snd.music('show'); if (Snd.cur !== F.song % TRACKS.length) Snd.song(F.song); me.pose = null; me.apply(S.look); me.root.visible = false; let mr = 0;
+  for (const w of F.line) { if (w.id === Net.id) w.d = me; else { w.d = new Doll(w.look, { hi: !touch }); w.d.root.visible = false; stage.add(w.d.root); extras.push(w.d); } } toast('Friends show');
+  for (let i = 0; i < F.line.length; i++) {
+    const w = F.line[i], mine = w.id === Net.id; await until(() => F.step >= i); F.at = i; $('rate').hidden = true; w.d.root.visible = true; stage.userData.hype = .35;
+    if (mine) {
+      toast('Your turn!'); bar(w.n, 'Hit a pose when the rings meet. Mix them up.'); $('poses').innerHTML = POSEB.map(([k, n], j) => `<button data-p="${j}">${n}</button>`).join(''); drawPoseKeys(); $('poses').hidden = false; await strut(me, w.n, true); $('poses').hidden = true;
+      mr = act.hits.reduce((a, h) => a + h.g, 0) / 3; act = null; F.walk.set(Net.id, mr); if (!Net.host) Net.send({ k: 'h', g: mr }); F.done = i; bar(w.n, 'Your friends are scoring you'); me.play('peace', 20);
+    } else {
+      bar(w.n, w.id < 0 ? 'A rival from the neighbourhood' : 'Your friend is on the runway'); await strut(w.d, w.n, false, w.id >= 0 && !absent(F, w.id)); act = null; F.done = i; w.d.play('peace', 20); let r = 0;
+      const draw = () => { $('rate').innerHTML = `<b>Does ${esc(w.n)} fit ${F.th.n}?</b><div>${[1, 2, 3, 4, 5].map(j => `<button aria-label="${j} hearts" data-r="${j}">${heart(j <= r)}</button>`).join('')}</div>${r ? 'Waiting for the others' : ''}`; }; draw(); $('rate').hidden = false;
+      $('rate').onclick = e => { const b = e.target.closest('button'); if (!b || r) return; r = +b.dataset.r; draw(); Snd.fx('good'); if (Net.host) vote(0, i, r); else Net.send({ k: 'rt', i, r }); };
+    }
+    await until(() => F.step > i || F.table); $('rate').hidden = true; w.d.root.visible = false;
+  }
+  const table = F.table.map(t => { const w = F.line[t.i | 0]; return w && { n: w.n, d: w.d, me: w.id === Net.id, m: scoreLook(w.look, F.th).theme, v: nums(t.v, 0, 100) }; }).filter(Boolean); if (table.length < 4 || new Set(table.map(t => t.d)).size < 4) return toTown();
+  FS = null; await finale(table, FPRIZE, 1.3, F.th, scoreLook((F.line.find(w => w.id === Net.id) || S).look, F.th), mr, friendsMenu);
+}
+// Every frame: say where you are ten times a second, and glide everyone else along
+function netFrame(dt) {
+  if (!Net.on) return; const intown = mode === 'town' || mode === 'dash';
+  if (Net.ready && !FS && !(intown || mode === 'studio')) ready(false);
+  if ((sent.t += dt) > .1) { sent.t = 0; const m = { k: 'p', i: intown ? 1 : 0, x: +P.x.toFixed(2), z: +P.z.toFixed(2), y: +P.y.toFixed(2), a: +(P.a % TAU).toFixed(2), v: +(me.speed || 0).toFixed(1) }, s = JSON.stringify(m); if (s !== sent.s || (sent.n = (sent.n || 0) + 1) > 20) { sent.s = s; sent.n = 0; Net.send(m); } const l = JSON.stringify(S.look) + S.name; if (l !== sent.l) { sent.l = l; Net.send({ k: 'l', look: S.look }); Net.send({ k: 'n', n: Net.hello().n }); } }
+  for (const [id, p] of pals) {
+    const vis = p.in && scene === town; p.doll.root.visible = vis; if (!vis) { p.tag.hidden = true; continue; }
+    const e = 1 - Math.exp(-dt * 11); p.x += (p.tx - p.x) * e; p.z += (p.tz - p.z) * e; p.y += (p.ty - p.y) * e; p.a = turn(p.a, p.ta, e); p.doll.air = p.y > .08; p.doll.root.position.set(p.x, p.y, p.z); p.doll.root.rotation.y = p.a + (p.doll.pose === 'twirl' ? p.doll.poseT * 7 : 0); p.doll.update(dt, p.v);
+    const v = V(p.x, 2.12 + p.y, p.z).project(cam), off = v.z > 1 || Math.abs(v.x) > 1.1 || !$('modal').hidden; p.tag.hidden = off; if (!off) p.tag.style.transform = `translate(-50%,-100%) translate(${((v.x + 1) / 2 * W).toFixed(1)}px,${((1 - v.y) / 2 * H).toFixed(1)}px)`;
+  }
+}
+// Browsers stop drawing a hidden tab. A small timer keeps you in step with everyone else
+try { let last = 0; const w = new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),50)']))); w.onmessage = () => { const n = performance.now(); if (Net.on && document.hidden && town) for (let d = Math.min(1, (n - last) / 1000); d > .001; d -= .05) step(Math.min(d, .05)); last = n; }; } catch (e) { }
 
 /* ---------- PS5 (or any standard) controller ---------- */
 // Button numbers: 0 cross, 1 circle, 2 square, 3 triangle, 4 L1, 5 R1, 6 L2, 7 R2, 8 Create, 9 Options, 10 L3, 11 R3, 12-15 d-pad up, down, left, right
@@ -366,7 +484,7 @@ const keyFor = e => e.id + JSON.stringify(e.dataset);
 function zone() {
   if (!$('modal').hidden) return [$('card')]; if (mode === 'studio') return [$('opts'), $('foot')]; if (!$('rate').hidden) return [$('rate')]; if (mode === 'copy' && !$('poses').hidden) return [$('poses')]; return null;
 }
-const inside = z => [...z.querySelectorAll('button, input[type=checkbox]')].filter(seen);
+const inside = z => [...z.querySelectorAll('button, a.btn, input[type=checkbox]')].filter(seen);
 function setCursor(e, scroll) { if (cursor && cursor !== e) cursor.classList.remove('pf'); cursor = e; if (!e) return; cursorKey = keyFor(e); e.classList.add('pf'); if (scroll) e.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
 function keepCursor(z) {
   if (cursor && seen(cursor) && z.some(q => q.contains(cursor))) return; const all = z.flatMap(inside);
@@ -379,7 +497,7 @@ function move(z, d) {
   if (!n && v && z.length > 1) { const o = z[here === z[0] ? 1 : 0]; if ((d === 'down') === (here === z[0])) { const f = o.getBoundingClientRect(); n = best(inside(o).filter(e => { const q = e.getBoundingClientRect(); return q.bottom > f.top && q.top < f.bottom - 8; }), r); } }
   if (n) { setCursor(n, true); Snd.fx('tap'); }
 }
-function pause() { modal(`<h2>Take a break?</h2><p id="pz">Everything has stopped while you decide. If you leave now, this round won’t count.</p><div class="row"><button class="go" data-x>Keep going</button><button data-do="town">Leave</button></div>`); if (Snd.ctx && Snd.ctx.state === 'running') { Snd.hold(true); } }
+function pause() { if (FS) return modal(`<h2>Leave the show?</h2><p>Your friends will carry on without you.</p><div class="row"><button class="go" data-x>Stay</button><button data-do="town">Leave</button></div>`); modal(`<h2>Take a break?</h2><p id="pz">Everything has stopped while you decide. If you leave now, this round won’t count.</p><div class="row"><button class="go" data-x>Keep going</button><button data-do="town">Leave</button></div>`); if (Snd.ctx && Snd.ctx.state === 'running') { Snd.hold(true); } }
 const paused = () => !$('modal').hidden && !!$('pz');
 function hint(h) { if (Snd.ctx && Snd.ctx.state !== 'running' && S.sound && !Snd.held) h += '<span>Click once for sound</span>'; if (h === hintNow) return; hintNow = h; $('hint').innerHTML = h; $('hint').hidden = !h; }
 const tip = (...a) => a.map(([b, t]) => `<span>${k(b)}${t}</span>`).join('');
@@ -415,7 +533,7 @@ function pollPad(dt) {
   } else if (mode === 'show') {
     if (z) { hint(tip(['✕', 'Give hearts'])); if (hit(0)) press1(); }
     else if (act && act.player) { hint(''); for (let i = 0; i < 6; i++) if (hit(i)) tryPose(i); }
-    else { hint(act ? tip(['✕', 'Skip ahead']) : ''); if (act && hit(0)) act.skip = true; }
+    else { const c = act && !act.fixed; hint(c ? tip(['✕', 'Skip ahead']) : ''); if (c && hit(0)) act.skip = true; }
   } else if (mode === 'copy') { hint(z ? tip(['✕', 'Choose']) : ''); if (z && hit(0)) press1(); }
   else if (mode === 'beat') { hint(''); [[14, 2], [13, 0], [12, 3], [15, 1]].forEach((q, l) => { if (q.some(hit)) press(l); }); }
   if (free && (hit(8) && brief && mode === 'studio' || hit(9) && ['show', 'dash', 'copy', 'beat'].includes(mode)) && $('modal').hidden && !$('bQuit').hidden) pause();
@@ -470,6 +588,7 @@ function step(dt) {
   else if (mode === 'town' || mode === 'dash') { walk(dt); if (mode === 'town') nearby(); else $('near').hidden = true; coins.forEach((c, i) => { c.m.rotation.y = time * 3 + i; c.m.position.y = .9 + .1 * Math.sin(time * 4 + i); }); }
   else if (mode === 'studio' || mode === 'copy') studioFrame(dt); else if (mode === 'show') { showFrame(dt); confettiTick(dt); } else if (mode === 'beat') { beatFrame(dt); confettiTick(dt); }
   $('bQuit').hidden = !(['show', 'dash', 'copy', 'beat'].includes(mode) || mode === 'studio' && brief) || !$('modal').hidden;
+  netFrame(dt);
   if (scene === town) { town.userData.tick(time); if (mode !== 'title') Snd.ear(P.x, 1.6, P.z, P.x - cam.position.x, P.z - cam.position.z); const q = 1 + .16 * Snd.thump(); for (const m of town.userData.cones) m.scale.set(q, q, 1 + (q - 1) * 4); }
 }
 function frame(t) { requestAnimationFrame(frame); const dt = Math.min(.05, (t - prevT) / 1000 || .016); prevT = t; pollPad(dt); pollTouch(dt); step(dt); cam.updateProjectionMatrix(); R.render(scene, cam); }
@@ -478,9 +597,9 @@ async function boot() {
   town = buildTown(); studio = buildStudio(); stage = buildStage(); const env = makeEnv(R); town.environment = studio.environment = stage.environment = env;
   thumbs = new THREE.Scene(); thumbs.background = C('#ffe9ee'); thumbs.environment = env; lightsFor(thumbs, .7, .6).castShadow = false;
   for (let i = 0; i < (touch ? 6 : 9); i++) { const a = i / 9 * TAU, d = new Doll(randomLook()); const n = { doll: d, x: Math.cos(a) * 7.5, z: Math.sin(a) * 7.5, a, tx: Math.cos(a + 1) * 9, tz: Math.sin(a + 1) * 9, left: 14, rest: 0 }; town.add(d.root); npcs.push(n); }
-  go(town); size(); hud(); setHud(false); show(); $('hud').hidden = true; $('bFs').hidden = !(fsOK || touch); document.body.classList.toggle('touch', touch); $('play').textContent = S.met ? 'Keep playing' : 'Play'; requestAnimationFrame(frame);
-  $('play').onclick = () => { if (touch && fsOK && !fsOn()) full(true); Snd.place = S.place; Snd.pin = S.song >= 0; if (Snd.pin) Snd.cur = S.song; Snd.start(); Snd.toggle(S.sound); $('title').remove(); $('hud').hidden = false; if (S.met) return toTown(); toTown(); modal(`<h2>Welcome to Strut Street</h2><p>You have ${cash(S.money)} and a head full of ideas. Visit the shops around the square, then follow the red carpet to the Runway Hall. The three games on the south side pay cash too.</p><label class="f">What should we call you?<input type="text" id="nm" maxlength="16" placeholder="Your runway name"></label><p>${touch ? 'Walk with the left stick and look around with the right one. At a red ring, press ✕ to go in.' : 'Walk with the arrow keys (or W A S D), hold Shift to run, drag to look around, and press E at a red ring to go in. A PS5 controller works too: press any button on it.'}</p><div class="row"><button class="go" data-x>Let’s go</button></div>`); S.met = true; };
+  go(town); size(); hud(); setHud(false); show(); $('hud').hidden = true; $('bFs').hidden = !(fsOK || touch); document.body.classList.toggle('touch', touch); $('play').textContent = Net.askRoom ? 'Join your friends' : S.met ? 'Keep playing' : 'Play'; $('pals').hidden = !!Net.askRoom || Net.askHost; requestAnimationFrame(frame);
+  $('play').onclick = () => { if (touch && fsOK && !fsOn()) full(true); Snd.place = S.place; Snd.pin = S.song >= 0; if (Snd.pin) Snd.cur = S.song; Snd.start(); Snd.toggle(S.sound); $('title').remove(); $('hud').hidden = false; if (S.met) { toTown(); return goRoom(); } toTown(); modal(`<h2>Welcome to Strut Street</h2><p>You have ${cash(S.money)} and a head full of ideas. Visit the shops around the square, then follow the red carpet to the Runway Hall. The three games on the south side pay cash too.</p><label class="f">What should we call you?<input type="text" id="nm" maxlength="16" placeholder="Your runway name"></label><p>${touch ? 'Walk with the left stick and look around with the right one. At a red ring, press ✕ to go in.' : 'Walk with the arrow keys (or W A S D), hold Shift to run, drag to look around, and press E at a red ring to go in. A PS5 controller works too: press any button on it.'}</p><div class="row"><button class="go" data-x data-pend>Let’s go</button></div>`); S.met = true; };
 }
-window.__game = { get S() { return S; }, P, step, me, get mode() { return mode; }, enter, PLACES, startShow, toTown, get act() { return act; }, tryPose, press: l => press(l), pollPad, pollTouch, vp, get cursor() { return cursor; }, pad, get notes() { return notes; }, get coins() { return coins; }, get queue() { return queue; }, orbit };
+window.__game = { Net, pals, get FS() { return FS; }, callShow, styled: () => finish(), get S() { return S; }, P, step, me, get mode() { return mode; }, enter, PLACES, startShow, toTown, get act() { return act; }, tryPose, press: l => press(l), pollPad, pollTouch, vp, get cursor() { return cursor; }, pad, get notes() { return notes; }, get coins() { return coins; }, get queue() { return queue; }, orbit };
 boot();
 })();

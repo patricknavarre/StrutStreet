@@ -25,10 +25,11 @@ To host it, deploy the folder as a static site.
 | `doll.js` | The 3D characters: bodies, faces, makeup, hair, clothes, poses and walking |
 | `world.js` | The town, the styling studio and the runway hall |
 | `data.js` | Clothes, prices, colours, themes, shows and judging |
+| `net.js` | Rooms and connections for playing with friends |
 | `audio.js` | Soundtrack player and synthesised sound effects |
 | `music/` | The soundtrack, as MP3s |
 
-The scripts are plain globals and load in this order: `doll.js`, `data.js`, `world.js`, `audio.js`, `game.js`.
+The scripts are plain globals and load in this order: `doll.js`, `data.js`, `world.js`, `audio.js`, `net.js`, `game.js`.
 
 To change prices, prizes or themes, edit `ITEM`, `SHOWS` and `THEMES` in `data.js`.
 
@@ -41,6 +42,22 @@ Every runway show starts its track from the beginning. On Mix, each show gets th
 In town the music comes from four speakers on the lampposts (`SPEAKERS` in `world.js`), positioned in 3D with Web Audio. The menu can switch that to the same volume everywhere, or off.
 
 To add a track, put the MP3 in `music/` and add a line to `TRACKS` in `audio.js`.
+
+## How shows are judged
+
+The outfit that fits the theme best wins. Out of 100 points, 80 are for the outfit's theme match: three quarters on style, piece by piece, and a quarter on theme colours. On-theme makeup is worth 6, on-theme extras 5 and the walk 9. In a friends' show, your friends' hearts make up a tenth of the total. The weights are in `scoreLook` and `showScore` in `data.js`.
+
+## Playing with friends
+
+Play at https://patricknavarre.github.io/StrutStreet/. Nobody needs an account.
+
+1. Press **Play with friends**, then **Open a room**, and send the invite link. Up to three friends can open it, or type in the five character code.
+2. You all walk around the same town and see each other's looks and emotes.
+3. When everyone presses **Ready for a show**, any of you can start one. You style the same theme for four minutes, walk the same runway and score each other. Rivals fill any empty places.
+
+There is no typed chat. The room closes when the person who opened it leaves.
+
+The players' browsers connect directly to each other with WebRTC, so each can technically see the others' IP addresses. [PeerJS](https://peerjs.com) (MIT, in `lib/`) and its free public server introduce the browsers. Some networks block this kind of connection, and then the game needs a relay. Put the address of one in `relay.json`, as `{"url": "..."}`, where the address returns a list of ICE servers. Never put an account's secret key there, because the file is public.
 
 ## Controls
 
