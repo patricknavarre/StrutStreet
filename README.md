@@ -25,11 +25,12 @@ To host it, deploy the folder as a static site.
 | `doll.js` | The 3D characters: bodies, faces, makeup, hair, clothes, poses and walking |
 | `world.js` | The town, the styling studio and the runway hall |
 | `data.js` | Clothes, prices, colours, themes, shows and judging |
+| `estate.js` | The house, the cars and the pets |
 | `net.js` | Rooms and connections for playing with friends |
 | `audio.js` | Soundtrack player and synthesised sound effects |
 | `music/` | The soundtrack, as MP3s |
 
-The scripts are plain globals and load in this order: `doll.js`, `data.js`, `world.js`, `audio.js`, `net.js`, `game.js`.
+The scripts are plain globals and load in this order: `doll.js`, `data.js`, `world.js`, `estate.js`, `audio.js`, `net.js`, `game.js`.
 
 To change prices, prizes or themes, edit `ITEM`, `SHOWS` and `THEMES` in `data.js`.
 
@@ -42,6 +43,23 @@ Every runway show starts its track from the beginning. On Mix, each show gets th
 In town the music comes from four speakers on the lampposts (`SPEAKERS` in `world.js`), positioned in 3D with Web Audio. The menu can switch that to the same volume everywhere, or off.
 
 To add a track, put the MP3 in `music/` and add a line to `TRACKS` in `audio.js`.
+
+## The house on Maple Lane
+
+The arch on the east side of the square leads to a house that costs $20,000. Anyone can look around first. Once it is bought it has:
+
+- a closet, which opens the styling studio
+- a three-car garage, with six cars to choose from, free repainting and a loop road to drive on
+- a yard for up to five pets, which can be named and recoloured. One can come along into town, where friends see it too. The axolotl lives in the pond and travels in a water bubble
+
+Prices are at the top of `estate.js`, in `HOUSE_PRICE`, `CARS` and `PETS`. Cars sell back for half.
+
+| Driving | Keyboard | PS5 or on-screen controller |
+|---|---|---|
+| Gas and brake | Up and Down, or W and S | R2 and L2 |
+| Steer | Left and Right, or A and D | Left stick |
+| Horn | Space | ✕ |
+| Get out | E | ○ |
 
 ## How shows are judged
 

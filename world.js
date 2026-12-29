@@ -24,9 +24,11 @@ const PLACES = [
   { id: 'shoes', n: 'Sole Mates Shoes', x: 26, z: 1, c: '#8ec9f0', w: 9, h: 5, act: 'Shop shoes', tab: 'shoes' },
   { id: 'dash', n: 'Coin Dash', x: -18.5, z: 18, c: '#ffc93d', w: 7, h: 4, act: 'Play Coin Dash' },
   { id: 'copy', n: 'Copycat Studio', x: 0, z: 26, c: '#b7e07a', w: 9, h: 5, act: 'Play Copycat' },
-  { id: 'beat', n: 'Beat Booth', x: 18.5, z: 18, c: '#ff8a5c', w: 7, h: 4, act: 'Play Beat Strut' }
+  { id: 'beat', n: 'Beat Booth', x: 18.5, z: 18, c: '#ff8a5c', w: 7, h: 4, act: 'Play Beat Strut' },
+  { id: 'home', gate: true, n: 'Maple Lane', x: 26.2, z: 11, get act() { return OWN_HOME ? 'Go home' : 'See the house for sale'; } }
 ];
 const SPEAKERS = []; // where the town's speakers hang: x, y, z
+let OWN_HOME = false; // set by the game once the house is bought
 const BLOCKS = []; // things you cannot walk through
 function buildTown() {
   const s = new THREE.Scene(), b = new Batch(); s.fog = new THREE.Fog(C('#ffd9c9'), 45, 110);
@@ -48,6 +50,12 @@ function buildTown() {
   const white = flat('#fffaf4'), glass = new THREE.MeshStandardMaterial({ color: C('#bfe9f5'), roughness: .08, metalness: .3, transparent: true, opacity: .32, depthWrite: false, side: THREE.DoubleSide }), wood = flat('#a8643c'), warm = new THREE.MeshBasicMaterial({ color: C('#fff0c4') }), leaf = [flat('#5fae5b', .9), flat('#7cc465', .9), flat('#ff9cba', .9)], gold = flat('#e0b84f', .3, .8);
   const mk = [];
   for (const p of PLACES) {
+    if (p.gate) { // a garden arch with a sign, the way to the house
+      const ry = Math.atan2(-p.x, -p.z), G = flat('#5fae5b', .9), pk = flat('#ff9cba', .9);
+      b.at(p.x, p.z, ry, () => { for (const q of [-1, 1]) { b.add(box(.45, 2.8, .45, q * 1.6, 1.4, 0), white); b.add(ball(.27, q * 1.6, 3, 0), gold); for (let i = 0; i < 3; i++) b.add(ball(.62, q * (2.3 + i * .75), .5, 0, 1, 1, .9, 8), i % 2 ? pk : G); } b.add(new THREE.TorusGeometry(1.6, .1, 8, 28, PI).translate(0, 2.8, 0), white); for (let i = 0; i <= 14; i++) { const a = i / 14 * PI; b.add(ball(.2, Math.cos(a) * 1.6, 2.85 + Math.sin(a) * 1.6, 0, 1, 1, 1, 7), i % 3 ? G : pk); } b.add(box(3, .75, .12, 0, 2.55, .1), gold); b.add(new THREE.PlaneGeometry(2.86, .62), texMat(sign('Maple Lane', '#fff6ee', '#4a0d2a', 512, 110)), 0, 2.55, .17); b.add(new THREE.PlaneGeometry(2.86, .62).rotateY(PI), texMat(sign('Strut Street', '#fff6ee', '#4a0d2a', 512, 110)), 0, 2.55, .03); b.add(box(2.4, .03, 2.6, 0, .015, .4), white); });
+      BLOCKS.push({ x: p.x, z: p.z, c: Math.cos(ry), s: Math.sin(ry), hw: 4.2, hd: .3, low: 1 }); const k = Math.hypot(p.x, p.z), D = (k - 2.2) / k; p.dx = p.x * D; p.dz = p.z * D;
+      const ring = new THREE.Mesh(new THREE.RingGeometry(.95, 1.2, 40).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ color: C('#e3372e'), transparent: true, opacity: .9 })); ring.position.set(p.dx, .035, p.dz); s.add(ring); mk.push(ring); continue;
+    }
     const ry = Math.atan2(-p.x, -p.z), { w, h } = p, d = 6, wall = flat(p.c), dk = flat(mix(p.c, -.28)), f = d / 2;
     b.at(p.x, p.z, ry, () => {
       b.add(box(w, h, d - 1.4, 0, h / 2, -.7), wall); b.add(box(w + .5, .4, d - .9, 0, h + .1, -.7), white); b.add(box(w + .16, .5, d - 1.24, 0, .25, -.7), dk);
@@ -94,7 +102,7 @@ function buildTown() {
   s.userData.tick = t => { for (let i = 0; i < dn; i++) { const u = (t * .75 + i / dn * 7.3) % 1, a = i * 2.4, top = i % 3, v = top ? .95 : 2.1, y0 = top ? 3.4 : 2.3, r0 = top ? .1 : 1.2; dp[i * 3] = Math.cos(a) * (r0 + u * (top ? .95 : 1.1)); dp[i * 3 + 2] = Math.sin(a) * (r0 + u * (top ? .95 : 1.1)); dp[i * 3 + 1] = y0 + (top ? 1.6 : .6) * u - (top ? 2.75 : 2.2) * u * u; } dg.attributes.position.needsUpdate = true; mk.forEach((m, i) => m.scale.setScalar(1 + .07 * Math.sin(t * 3 + i))); };
   // trees, lamps, benches, planters
   const R = rnd(42), tree = (x, z, k, m) => { b.add(rod(.12 * k, .2 * k, 2.2 * k, x, 1.1 * k, z, 10), wood); for (const [u, v, w, q] of [[0, 3, 0, 1.15], [.75, 2.6, .2, .8], [-.7, 2.65, -.1, .85], [.1, 2.7, .75, .8], [0, 2.7, -.7, .8], [0, 3.7, 0, .75]]) b.add(ball(q * k, x + u * k, v * k, z + w * k, 1, .9, 1, 9), m); };
-  for (const [x, z] of [[-11, -20], [11, -20], [-26, -8.5], [26, -8.5], [-25.5, 11], [25.5, 11], [-9.5, 25], [9.5, 25]]) { tree(x, z, 1.1, leaf[2]); b.add(rod(1.2, 1.1, .5, x, .25, z, 24), white); BLOCKS.push({ x, z, r: 1.5 }); }
+  for (const [x, z] of [[-11, -20], [11, -20], [-26, -8.5], [26, -8.5], [-25.5, 11], [-9.5, 25], [9.5, 25]]) { tree(x, z, 1.1, leaf[2]); b.add(rod(1.2, 1.1, .5, x, .25, z, 24), white); BLOCKS.push({ x, z, r: 1.5 }); }
   for (let i = 0; i < 46; i++) { const a = i / 46 * TAU + R() * .1, r = 38 + R() * 16; tree(Math.cos(a) * r, Math.sin(a) * r, 1.4 + R() * 1.1, leaf[i % 3 === 0 ? 2 : i % 2]); }
   for (let i = 0; i < 26; i++) { const a = i / 26 * TAU, r = 62 + R() * 14, h = 7 + R() * 12, c = ['#ffb9a4', '#ffd98f', '#ffc2d4', '#a8ddd6', '#fff1e6'][i % 5]; b.at(Math.cos(a) * r, Math.sin(a) * r, -a - PI / 2, () => { b.add(box(9, h, 8, 0, h / 2, 0), flat(c)); b.add(new THREE.ConeGeometry(6.8, 3.2, 4).rotateY(PI / 4).translate(0, h + 1.6, 0), flat('#d9624a')); for (let u = -1; u < 2; u++) for (let v = 1; v * 2.6 < h - 1; v++) b.add(box(1.1, 1.4, .1, u * 2.6, v * 2.6, 4), flat('#7a4a5e', .3)); }); }
   const lamps = []; for (let i = 0; i < 8; i++) { const a = i / 8 * TAU + PI / 8, x = Math.cos(a) * 13, z = Math.sin(a) * 13; lamps.push([x, z]); b.add(rod(.06, .1, 5.4, x, 2.7, z, 10), flat('#4a0d2a', .4)); b.add(rod(.22, .28, .25, x, .12, z, 14), flat('#4a0d2a', .4)); b.add(ball(.28, x, 5.6, z), warm); BLOCKS.push({ x, z, r: .55 }); }

@@ -6,9 +6,14 @@ const cash = n => '$' + Math.round(n).toLocaleString('en-US');
 
 /* ---------- save game: this browser first, then the player's private cloud save ---------- */
 const KEY = 'strut-street-v1';
-const fresh = () => ({ at: 0, name: 'You', money: 400, fame: 0, owned: [], look: freshLook(), saves: [null, null, null], shows: 0, wins: 0, best: {}, sound: true, relaxed: false, song: -1, place: 'speakers', met: false });
+const fresh = () => ({ at: 0, name: 'You', money: 400, fame: 0, owned: [], look: freshLook(), saves: [null, null, null], shows: 0, wins: 0, best: {}, sound: true, relaxed: false, song: -1, place: 'speakers', met: false, home: { own: false, cars: [null, null, null], pets: [], pal: -1 } });
 let S = fresh(), cloud = null, cloudReady = false, saveT = 0, writing = false, dirty = false;
-const valid = o => { if (!o || typeof o !== 'object' || !o.look) return null; const n = Object.assign(fresh(), o), fix = L => { const f = freshLook(), q = Object.assign(f, L, { mk: Object.assign(f.mk, L.mk) }); for (const s of CLOTHES.concat(ACCS)) if (q[s] && !ITEM[q[s].id]) q[s] = null; if (!HAIR[q.hair]) q.hair = 'straight'; if (!q.dress && !q.top) q.top = wear('tee'); if (!q.dress && !q.bottom) q.bottom = wear('jeans'); return q; }; n.look = fix(n.look); n.saves = [0, 1, 2].map(i => n.saves && n.saves[i] ? fix(n.saves[i]) : null); n.money = Math.max(0, +n.money || 0); n.fame = Math.max(0, +n.fame || 0); n.song = TRACKS[n.song] ? n.song : -1; if (!['speakers', 'all', 'off'].includes(n.place)) n.place = 'speakers'; n.name = String(n.name).slice(0, 16); return n; };
+const cleanHome = h => { // only cars and pets that exist
+  const has = (a, k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(a, k), hex = (v, d) => /^#[0-9a-f]{6}$/i.test(v) ? v : d, o = { own: false, cars: [null, null, null], pets: [], pal: -1 }; if (!h || typeof h !== 'object') return o;
+  o.own = !!h.own; if (Array.isArray(h.cars)) o.cars = o.cars.map((_, i) => h.cars[i] && has(CARS, h.cars[i].k) ? { k: h.cars[i].k, c: hex(h.cars[i].c, CARS[h.cars[i].k].c) } : null);
+  if (Array.isArray(h.pets)) o.pets = h.pets.filter(p => p && has(PETS, p.k)).slice(0, PEN_MAX).map(p => ({ k: p.k, c: hex(p.c, PETS[p.k].c), n: String(p.n || PETS[p.k].n).slice(0, 14) })); o.pal = o.pets[h.pal] ? h.pal | 0 : -1; return o;
+};
+const valid = o => { if (!o || typeof o !== 'object' || !o.look) return null; const n = Object.assign(fresh(), o), fix = L => { const f = freshLook(), q = Object.assign(f, L, { mk: Object.assign(f.mk, L.mk) }); for (const s of CLOTHES.concat(ACCS)) if (q[s] && !ITEM[q[s].id]) q[s] = null; if (!HAIR[q.hair]) q.hair = 'straight'; if (!q.dress && !q.top) q.top = wear('tee'); if (!q.dress && !q.bottom) q.bottom = wear('jeans'); return q; }; n.look = fix(n.look); n.saves = [0, 1, 2].map(i => n.saves && n.saves[i] ? fix(n.saves[i]) : null); n.money = Math.max(0, +n.money || 0); n.fame = Math.max(0, +n.fame || 0); n.song = TRACKS[n.song] ? n.song : -1; if (!['speakers', 'all', 'off'].includes(n.place)) n.place = 'speakers'; n.name = String(n.name).slice(0, 16); n.home = cleanHome(n.home); return n; };
 try { S = valid(JSON.parse(localStorage.getItem(KEY))) || S; } catch (e) { }
 { const m = /[#&]save=([^&]+)/.exec(location.hash); if (m) { if (!S.at) try { const o = valid(JSON.parse(decodeURIComponent(escape(atob(m[1]))))); if (o) S = o; } catch (e) { } try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { } } }
 function save() { S.at = Date.now(); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { } dirty = true; clearTimeout(saveT); saveT = setTimeout(push, 1500); }
@@ -30,7 +35,7 @@ const cam = new THREE.PerspectiveCamera(42, 1, .1, 320); let W = 1, H = 1, town,
 const me = new Doll(S.look, { hi: true }); let npcs = [], extras = [];
 const go = s => { scene = s; s.add(me.root); };
 function hud() { $('money').textContent = Math.round(S.money).toLocaleString('en-US'); $('fame').textContent = S.fame; $('bSnd').textContent = W < 480 ? (S.sound ? 'Mute' : 'Unmute') : S.sound ? 'Sound on' : 'Sound off'; }
-function pay(n, quiet) { S.money += n; hud(); if (!quiet) Snd.fx('buy'); save(); }
+function pay(n, quiet) { if (!S.home.own && S.money < HOUSE_PRICE && S.money + n >= HOUSE_PRICE) setTimeout(() => toast('You can buy the house!'), 1600); S.money += n; hud(); if (!quiet) Snd.fx('buy'); save(); }
 let toastT; function toast(t) { const e = $('toast'); e.classList.remove('on'); void e.offsetWidth; e.textContent = t; e.classList.add('on'); }
 function show(...ids) { for (const i of ['near', 'emotes', 'studio', 'poses', 'ring', 'rate', 'lanes', 'bar', 'bub', 'modal']) $(i).hidden = !ids.includes(i); }
 function bar(big, small) { $('bar').hidden = false; $('bar').innerHTML = `<b>${esc(big)}</b>${esc(small || '')}`; }
@@ -53,17 +58,20 @@ const play = p => p.catch(e => { if (e !== 'stop') { console.error(e); toTown();
 
 /* ---------- walking around town ---------- */
 const keys = {}, P = { x: 0, z: 9, a: PI, vy: 0, y: 0 }, orbit = { a: 0, p: .24, d: 5.4 }; const pad = { on: false, x: 0, y: 0, run: false, look: 0 };
+let solid = BLOCKS, yard = null; // what is solid here, and the edges of a square world
+const roam = () => mode === 'town' || mode === 'dash' || mode === 'home';
 function collide(o, r = .3) {
-  for (const b of BLOCKS) {
+  for (const b of solid) {
     const dx = o.x - b.x, dz = o.z - b.z;
     if (b.r) { const d = Math.hypot(dx, dz), m = b.r + r; if (d < m && d > 0) { o.x = b.x + dx / d * m; o.z = b.z + dz / d * m; } continue; }
     let lx = dx * b.c - dz * b.s, lz = dx * b.s + dz * b.c; const hx = b.hw + r, hz = b.hd + r; if (Math.abs(lx) > hx || Math.abs(lz) > hz) continue;
     if (hx - Math.abs(lx) < hz - Math.abs(lz)) lx = Math.sign(lx) * hx; else lz = Math.sign(lz) * hz;
     o.x = b.x + lx * b.c + lz * b.s; o.z = b.z - lx * b.s + lz * b.c;
   }
+  if (yard) { o.x = clamp(o.x, -yard[0], yard[0]); o.z = clamp(o.z, -yard[1], yard[1]); return; }
   const d = Math.hypot(o.x, o.z); if (d > 30.6) { o.x *= 30.6 / d; o.z *= 30.6 / d; }
 }
-const inBlock = (x, z) => BLOCKS.some(b => { const dx = x - b.x, dz = z - b.z; return b.r ? b.r > 3 && Math.hypot(dx, dz) < b.r : Math.abs(dx * b.c - dz * b.s) < b.hw + .2 && Math.abs(dx * b.s + dz * b.c) < b.hd + .2; });
+const inBlock = (x, z) => solid.some(b => { if (b.low) return false; const dx = x - b.x, dz = z - b.z; return b.r ? b.r > 3 && Math.hypot(dx, dz) < b.r : Math.abs(dx * b.c - dz * b.s) < b.hw + .2 && Math.abs(dx * b.s + dz * b.c) < b.hd + .2; });
 const turn = (a, b, k) => { let d = (b - a) % TAU; if (d > PI) d -= TAU; if (d < -PI) d += TAU; return a + d * k; };
 const jump = () => { if (!me.air) { P.vy = 5; me.air = true; } };
 let stepT = 0, nearP = null, nearN = null;
@@ -79,8 +87,8 @@ function walk(dt) {
   if (keys.Space && $('modal').hidden) jump();
   if (me.air) { P.y += P.vy * dt; P.vy -= 14 * dt; if (P.y <= 0) { P.y = 0; me.air = false; } }
   me.root.position.set(P.x, P.y, P.z); me.root.rotation.y = P.a + (me.pose === 'twirl' ? me.poseT * 7 : 0); me.update(dt, v);
-  crowd(dt); followCam(dt);
-  const u = town.userData.sun; u.target.position.set(P.x, 0, P.z); u.position.set(P.x + 13, 24, P.z + 15);
+  if (scene === town) crowd(dt); followCam(dt);
+  const u = scene.userData.sun; u.target.position.set(P.x, 0, P.z); u.position.set(P.x + 13, 24, P.z + 15);
 }
 function followCam(dt) {
   const hy = 1.45 + P.y * .5, cx = Math.sin(orbit.a) * Math.cos(orbit.p), cz = Math.cos(orbit.a) * Math.cos(orbit.p); let d = orbit.d;
@@ -105,36 +113,37 @@ function crowd(dt) {
   if (nearN && mode === 'town' && $('modal').hidden) { const v = V(nearN.x, 2.15, nearN.z).project(cam); $('bub').hidden = v.z > 1; $('bub').textContent = nearN.line; $('bub').style.left = clamp((v.x + 1) / 2 * W, 8, W - 240) + 'px'; $('bub').style.top = clamp((1 - v.y) / 2 * H - 40, 70, H - 160) + 'px'; } else $('bub').hidden = true;
 }
 function nearby() {
-  nearP = null; for (const p of PLACES) if (Math.hypot(P.x - p.dx, P.z - p.dz) < 2.3) nearP = p;
-  $('near').hidden = !nearP || !$('modal').hidden; if (nearP && $('near').dataset.p !== nearP.id) { $('near').dataset.p = nearP.id; $('near').innerHTML = (pad.on || touch ? '<kbd>✕</kbd>' : '<kbd>E</kbd>') + nearP.act; }
+  nearP = null; if (mode === 'home') nearP = homeSpot(); else for (const p of PLACES) if (Math.hypot(P.x - p.dx, P.z - p.dz) < (p.gate ? 1.9 : 2.3)) nearP = p;
+  $('near').hidden = !nearP || !$('modal').hidden; if (nearP && $('near').dataset.p !== nearP.id + nearP.act) { $('near').dataset.p = nearP.id + nearP.act; $('near').innerHTML = (pad.on || touch ? '<kbd>✕</kbd>' : '<kbd>E</kbd>') + nearP.act; }
 }
 function enter(p) {
-  if (!p) return; Snd.fx('tap'); $('modal').hidden = true;
+  if (!p) return; Snd.fx('tap'); $('modal').hidden = true; if (p.go) return p.go(); if (p.gate) return fade(goHome);
   if (p.tab) fade(() => openStudio(p.tab)); else if (p.id === 'hall') hallMenu(); else gameMenu(p.id);
 }
 function toTown() {
   if (FS) { Net.send({ k: 'out' }); if (Net.host) Net.send({ k: 'stop' }); FS = null; } if (Snd.pin && Snd.cur !== S.song) Snd.song(S.song);
-  cancel(); for (const d of extras) d.dispose(); extras = []; clearCoins(); act = null; walkCam = null; press = () => { }; me.root.visible = true; $('poses').style.gridTemplateColumns = ''; mode = 'town'; grab(); go(town); me.pose = null; me.apply(S.look); $('bar').style.left = ''; shift(0, 0); cam.fov = 42; cam.updateProjectionMatrix();
+  cancel(); for (const d of extras) d.dispose(); extras = []; clearCoins(); act = null; walkCam = null; press = () => { }; me.root.visible = true; $('poses').style.gridTemplateColumns = ''; mode = 'town'; solid = BLOCKS; yard = null; car = null; Snd.engine(false); ownSync(); if (P.home) { P.home = false; const q = PLACES[PLACES.length - 1]; P.x = q.dx; P.z = q.dz; P.a = Math.atan2(-q.x, -q.z); orbit.a = P.a + PI; } buddySync(); grab(); go(town); me.pose = null; me.apply(S.look); $('bar').style.left = ''; shift(0, 0); cam.fov = 42; cam.updateProjectionMatrix();
   show('emotes'); Snd.music('town'); hud(); setHud(true);
 }
 const setHud = v => { for (const i of ['bMap', 'bMenu', 'bFriends']) $(i).hidden = !v; };
 const PADE = [[12, 'wave', '↑'], [15, 'dance', '→'], [1, 'twirl', '○'], [13, 'vogue', '↓'], [14, 'kiss', '←'], [2, 'cheer', '□']], drawEmotes = () => { $('emotes').innerHTML = [['wave', 'Wave'], ['dance', 'Dance'], ['twirl', 'Twirl'], ['vogue', 'Vogue'], ['kiss', 'Blow kiss'], ['cheer', 'Cheer']].map(([k, n]) => `<button data-e="${k}">${pad.on ? `<kbd>${PADE.find(q => q[1] === k)[2]}</kbd>` : ''}${n}</button>`).join(''); }; drawEmotes();
 const emote = k => { Net.send({ k: 'e', e: k }); me.play(k, k === 'dance' ? 7 : 2.6); Snd.fx('wear'); };
 $('emotes').onclick = e => { const b = e.target.closest('button'); if (b) { emote(b.dataset.e); grab(); } };
-on('bMap', () => { modal(`<h2>Places</h2><p>Walk there, or hop straight to the door.</p><div class="list">${PLACES.map((p, i) => `<button data-i="${i}"><b>${p.n}</b><em>Go</em><span>${p.act}</span></button>`).join('')}</div><div class="row"><button data-x>Close</button></div>`); });
+on('bMap', () => { modal(`<h2>Places</h2><p>Walk there, or hop straight to the door.</p><div class="list">${PLACES.map((p, i) => `<button data-i="${i}"><b>${p.n}</b><em>Go</em><span>${p.act}</span></button>`).join('')}</div>${S.home.own ? '' : fund()}<div class="row"><button data-x>Close</button></div>`); });
 on('bQuit', () => fade(toTown));
 const songs = () => `<div id="songs"><p style="margin:16px 0 8px"><b>Music</b> ${S.song < 0 ? 'A new track for every show.' : 'This track for every show.'}</p><div class="ch"><button data-song="-1" aria-pressed="${S.song < 0}">Mix</button>${TRACKS.map(([n], i) => `<button data-song="${i}" aria-pressed="${S.song === i}">${n}</button>`).join('')}</div><p style="margin:14px 0 8px"><b>Music in town</b> ${{ speakers: 'Comes from the lamppost speakers. Walk up to one to hear it louder.', all: 'The same volume everywhere.', off: 'No music while you walk around.' }[S.place]}</p><div class="ch">${[['speakers', 'Town speakers'], ['all', 'Everywhere'], ['off', 'Off']].map(([v, n]) => `<button data-place="${v}" aria-pressed="${S.place === v}">${n}</button>`).join('')}</div></div>`;
 on('bFs', () => full(!fsOn(), true));
 on('bSnd', () => { S.sound = !S.sound; Snd.start(); Snd.toggle(S.sound); hud(); save(); });
-on('bMenu', () => modal(`<h2>${esc(S.name)}</h2><p>${S.shows} shows walked, ${S.wins} won. ${S.owned.length} pieces bought.</p><label class="f">Your runway name<input type="text" id="nm" maxlength="16" value="${esc(S.name)}"></label><p>${touch ? '<b>Walk</b> with the left stick and push it all the way to run. Turn the camera with the right stick or by dragging the screen.</p><p hidden>' : ''}<b>Walk</b> with the arrow keys or W A S D. Hold <b>Shift</b> to run, <b>Space</b> to jump, <b>E</b> to go in. Drag to look around, scroll to zoom.</p>${songs()}<div style="height:14px"></div>${touch && !padState.seen ? '' : padInfo()}<p id="save">${cloudReady ? 'Your game is saved to your account and in this browser.' : 'Your game is saved in this browser.'}</p>${fsOK || touch ? `<div class="row"><button class="yel" id="bFull" style="flex:1">${fsOn() ? 'Leave full screen' : 'Full screen'}</button></div>` : ''}<div class="row"><claude-share></claude-share><claude-comment></claude-comment></div><div class="row"><button class="go" data-x>Back to the street</button><button id="wipe">Start over</button></div>`));
+on('bMenu', () => modal(`<h2>${esc(S.name)}</h2><p>${S.shows} shows walked, ${S.wins} won. ${S.owned.length} pieces bought.</p>${S.home.own ? '' : fund() + '<div style="height:14px"></div>'}<label class="f">Your runway name<input type="text" id="nm" maxlength="16" value="${esc(S.name)}"></label><p>${touch ? '<b>Walk</b> with the left stick and push it all the way to run. Turn the camera with the right stick or by dragging the screen.</p><p hidden>' : ''}<b>Walk</b> with the arrow keys or W A S D. Hold <b>Shift</b> to run, <b>Space</b> to jump, <b>E</b> to go in. Drag to look around, scroll to zoom.</p>${songs()}<div style="height:14px"></div>${touch && !padState.seen ? '' : padInfo()}<p id="save">${cloudReady ? 'Your game is saved to your account and in this browser.' : 'Your game is saved in this browser.'}</p>${fsOK || touch ? `<div class="row"><button class="yel" id="bFull" style="flex:1">${fsOn() ? 'Leave full screen' : 'Full screen'}</button></div>` : ''}<div class="row"><claude-share></claude-share><claude-comment></claude-comment></div><div class="row"><button class="go" data-x>Back to the street</button><button id="wipe">Start over</button></div>`));
 $('card').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return; Snd.fx('tap');
   if ($('nm')) { S.name = $('nm').value.trim().slice(0, 16) || 'You'; save(); }
+  if (b.dataset.home) homeClick(b.dataset.home, b.dataset.v, b);
   if (b.dataset.net) netClick(b.dataset.net, b.dataset.v);
   if (b.id === 'bFull') { $('modal').hidden = true; full(!fsOn(), true); }
   if (b.dataset.x !== undefined) $('modal').hidden = true;
   if (b.dataset.pend !== undefined) goRoom();
-  if (b.dataset.i !== undefined) { const p = PLACES[b.dataset.i]; $('modal').hidden = true; fade(() => { P.x = p.dx; P.z = p.dz; P.a = Math.atan2(p.x - p.dx, p.z - p.dz); orbit.a = P.a + PI; collide(P); }); }
+  if (b.dataset.i !== undefined) { const p = PLACES[b.dataset.i]; $('modal').hidden = true; fade(() => { if (mode !== 'town') toTown(); P.x = p.dx; P.z = p.dz; P.a = Math.atan2(p.x - p.dx, p.z - p.dz); orbit.a = P.a + PI; collide(P); }); }
   if (b.id === 'wipe') { if (b.dataset.sure) { const n = S.name, m = S.sound; S = fresh(); S.name = n; S.sound = m; S.met = true; save(); toTown(); } else { b.dataset.sure = 1; b.textContent = 'Erase everything?'; } }
   if (b.dataset.place) { S.place = Snd.place = b.dataset.place; Snd.route(); save(); $('songs').outerHTML = songs(); }
   if (b.dataset.song !== undefined) { S.song = +b.dataset.song; Snd.place = S.place; Snd.pin = S.song >= 0; if (Snd.pin && Snd.el) Snd.song(S.song); save(); $('songs').outerHTML = songs(); }
@@ -332,16 +341,16 @@ addEventListener('keydown', e => {
   if (e.target.id === 'nm' && (e.key === 'Enter' || e.key === 'Escape')) { const x = $('card').querySelector('[data-x]'); if (x) { e.preventDefault(); x.click(); } return; }
   if (!$('modal').hidden && e.target.matches && e.target.matches('input')) return; const code = keyOf(e); if (/^(Arrow|Space)/.test(code) && mode !== 'title' && $('modal').hidden && !e.target.closest('#studio')) e.preventDefault(); if (e.repeat && keys[code]) return; keys[code] = true;
   if (e.code === 'Escape' && !$('modal').hidden && $('card').querySelector('[data-x]')) $('modal').hidden = true;
-  if (!$('modal').hidden) return; if (mode === 'town') { if (e.code === 'KeyE') enter(nearP); const n = +e.key; if (n >= 1 && n <= 6) emote($('emotes').children[n - 1].dataset.e); }
+  if (!$('modal').hidden) return; if (mode === 'drive') { if (e.code === 'KeyE') getOut(); if (e.code === 'Space') Snd.fx('horn'); } if (mode === 'town' || mode === 'home') { if (e.code === 'KeyE') enter(nearP); const n = +e.key; if (n >= 1 && n <= 6) emote($('emotes').children[n - 1].dataset.e); }
   if (mode === 'show' && +e.key >= 1 && +e.key <= 6) tryPose(e.key - 1); if (mode === 'beat') { const l = { ArrowLeft: 0, ArrowDown: 1, ArrowUp: 2, ArrowRight: 3, KeyD: 0, KeyF: 1, KeyJ: 2, KeyK: 3 }[code]; if (l !== undefined) press(l); }
 });
 addEventListener('keyup', e => { keys[keyOf(e)] = false; }); addEventListener('blur', () => { for (const k in keys) keys[k] = false; vpClear(); });
 const cv = $('view');
 cv.addEventListener('pointerdown', e => { Snd.start(); grab(); ptr.set(e.pointerId, [e.clientX, e.clientY]); drag = e.pointerId; try { cv.setPointerCapture(e.pointerId); } catch (x) { } if (mode === 'show' && act && !act.player && !act.fixed) act.skip = true; });
-cv.addEventListener('pointermove', e => { const p = ptr.get(e.pointerId); if (!p) return; const dx = e.clientX - p[0], dy = e.clientY - p[1]; p[0] = e.clientX; p[1] = e.clientY; if (ptr.size === 2) { const [a, b] = [...ptr.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) wheel(pinch / d); pinch = d; return; } if (mode === 'town' || mode === 'dash') { orbit.a -= dx * .006; orbit.p = clamp(orbit.p + dy * .004, .02, 1.1); } else spin += dx * .01; });
+cv.addEventListener('pointermove', e => { const p = ptr.get(e.pointerId); if (!p) return; const dx = e.clientX - p[0], dy = e.clientY - p[1]; p[0] = e.clientX; p[1] = e.clientY; if (ptr.size === 2) { const [a, b] = [...ptr.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) wheel(pinch / d); pinch = d; return; } if (roam()) { orbit.a -= dx * .006; orbit.p = clamp(orbit.p + dy * .004, .02, 1.1); } else spin += dx * .01; });
 addEventListener('pointerdown', () => { usePad(false); if (mode !== 'title' && !paused()) Snd.start(); }, true); addEventListener('keydown', () => { usePad(false); if (mode !== 'title' && !paused()) Snd.start(); }, true);
 const lift = e => { ptr.delete(e.pointerId); pinch = 0; if (!ptr.size) drag = null; }; cv.addEventListener('pointerup', lift); cv.addEventListener('pointercancel', lift);
-const wheel = k => { if (mode === 'town' || mode === 'dash') orbit.d = clamp(orbit.d * k, 2.2, 10); else zoom = clamp(zoom * k, .55, 1.6); }; cv.addEventListener('wheel', e => { e.preventDefault(); wheel(1 + e.deltaY * .001); }, { passive: false });
+const wheel = k => { if (roam() || mode === 'drive') orbit.d = clamp(orbit.d * k, 2.2, 10); else zoom = clamp(zoom * k, .55, 1.6); }; cv.addEventListener('wheel', e => { e.preventDefault(); wheel(1 + e.deltaY * .001); }, { passive: false });
 $('near').onclick = () => enter(nearP);
 
 /* ---------- friends: a shared town, and shows you walk together ---------- */
@@ -350,7 +359,7 @@ const FPRIZE = [300, 200, 120, 80], pals = new Map(), sent = { t: 0, s: '' }; le
 Net.hello = () => ({ n: S.name === 'You' ? 'Player' : S.name, look: S.look });
 const palName = id => { const p = Net.players.get(id); return p ? p.n : 'Your friend'; }, isPose = k => Object.prototype.hasOwnProperty.call(POSES, k), nums = (v, a, b) => Number.isFinite(+v) ? clamp(+v, a, b) : 0;
 const ready = v => { if (Net.ready === v) return; Net.ready = v; Net.send({ k: 'rd', v }); roomDraw(); };
-function dropPal(id) { const p = pals.get(id); if (!p) return; p.doll.dispose(); p.tag.remove(); pals.delete(id); }
+function dropPal(id) { const p = pals.get(id); if (!p) return; p.doll.dispose(); if (p.pet) p.pet.dispose(); p.tag.remove(); pals.delete(id); }
 function addPal(q) { dropPal(q.id); const a = q.id * 1.6, tag = document.createElement('div'); tag.className = 'tag'; tag.textContent = q.n; tag.hidden = true; document.body.append(tag); const d = new Doll(q.look, { hi: !touch }); d.root.visible = false; town.add(d.root); pals.set(q.id, { doll: d, tag, x: a, z: 11, y: 0, a: PI, v: 0, tx: a, tz: 11, ty: 0, ta: PI, in: false }); }
 function syncPals() { for (const id of [...pals.keys()]) if (!Net.players.has(id)) dropPal(id); for (const p of Net.players.values()) if (!pals.has(p.id)) addPal(p); }
 Net.onChange = () => { if (!town) return; syncPals(); $('bFriends').querySelector('b').textContent = Net.on ? Net.players.size + 1 : ''; $('bFriends').classList.toggle('on', Net.on); roomDraw(); };
@@ -359,7 +368,7 @@ Net.onStatus = t => { if (!$('nS')) modal('<h2>Play with friends</h2><p id="nS">
 Net.onLost = (t, code) => { const busy = FS || mode === 'show'; FS = null; if (busy) toTown(); modal(`<h2>Play with friends</h2><p id="nL"></p><div class="row">${code ? `<button class="go" data-net="join" data-v="${esc(code)}">Try again</button>` : ''}<button ${code ? '' : 'class="go"'} data-x>OK</button></div>`); $('nL').textContent = t; };
 Net.onMsg = (f, m, p) => {
   const q = pals.get(f), k = m.k;
-  if (k === 'p' && q) { const first = !q.in; Object.assign(q, { tx: nums(m.x, -31, 31), tz: nums(m.z, -31, 31), ty: nums(m.y, 0, 3), ta: nums(m.a, -1e4, 1e4), v: nums(m.v, 0, 7), in: !!m.i }); if (first && q.in) { q.x = q.tx; q.z = q.tz; q.a = q.ta; } }
+  if (k === 'p' && q) { const first = !q.in; Object.assign(q, { tx: nums(m.x, -31, 31), tz: nums(m.z, -31, 31), ty: nums(m.y, 0, 3), ta: nums(m.a, -1e4, 1e4), v: nums(m.v, 0, 7), in: !!m.i }); palPet(q, m.t, m.tc); if (first && q.in) { q.x = q.tx; q.z = q.tz; q.a = q.ta; } }
   if (k === 'e' && q && isPose(m.e)) q.doll.play(m.e, m.e === 'dance' ? 7 : 2.6); if (k === 'l' && q) q.doll.apply(p.look); if (k === 'n' && q) q.tag.textContent = p.n;
   if (k === 'start' && Net.host) callShow(); if (k === 'out' && FS) FS.out.add(f);
   if (k === 'ps' && FS && FS.line && act && FS.line[FS.at] && FS.line[FS.at].id === f && POSEB[m.p]) { act.d.play(POSEB[m.p][0], 1.5); Snd.fx('shutter'); }
@@ -442,16 +451,132 @@ async function friendShow(F) {
 // Every frame: say where you are ten times a second, and glide everyone else along
 function netFrame(dt) {
   if (!Net.on) return; const intown = mode === 'town' || mode === 'dash';
-  if (Net.ready && !FS && !(intown || mode === 'studio')) ready(false);
-  if ((sent.t += dt) > .1) { sent.t = 0; const m = { k: 'p', i: intown ? 1 : 0, x: +P.x.toFixed(2), z: +P.z.toFixed(2), y: +P.y.toFixed(2), a: +(P.a % TAU).toFixed(2), v: +(me.speed || 0).toFixed(1) }, s = JSON.stringify(m); if (s !== sent.s || (sent.n = (sent.n || 0) + 1) > 20) { sent.s = s; sent.n = 0; Net.send(m); } const l = JSON.stringify(S.look) + S.name; if (l !== sent.l) { sent.l = l; Net.send({ k: 'l', look: S.look }); Net.send({ k: 'n', n: Net.hello().n }); } }
+  if (Net.ready && !FS && !(intown || mode === 'studio' || mode === 'home' || mode === 'drive')) ready(false);
+  if ((sent.t += dt) > .1) { sent.t = 0; const m = { k: 'p', i: intown ? 1 : 0, x: +P.x.toFixed(2), z: +P.z.toFixed(2), y: +P.y.toFixed(2), a: +(P.a % TAU).toFixed(2), v: +(me.speed || 0).toFixed(1), ...(S.home.pets[S.home.pal] ? { t: S.home.pets[S.home.pal].k, tc: S.home.pets[S.home.pal].c } : {}) }, s = JSON.stringify(m); if (s !== sent.s || (sent.n = (sent.n || 0) + 1) > 20) { sent.s = s; sent.n = 0; Net.send(m); } const l = JSON.stringify(S.look) + S.name; if (l !== sent.l) { sent.l = l; Net.send({ k: 'l', look: S.look }); Net.send({ k: 'n', n: Net.hello().n }); } }
   for (const [id, p] of pals) {
-    const vis = p.in && scene === town; p.doll.root.visible = vis; if (!vis) { p.tag.hidden = true; continue; }
-    const e = 1 - Math.exp(-dt * 11); p.x += (p.tx - p.x) * e; p.z += (p.tz - p.z) * e; p.y += (p.ty - p.y) * e; p.a = turn(p.a, p.ta, e); p.doll.air = p.y > .08; p.doll.root.position.set(p.x, p.y, p.z); p.doll.root.rotation.y = p.a + (p.doll.pose === 'twirl' ? p.doll.poseT * 7 : 0); p.doll.update(dt, p.v);
+    const vis = p.in && scene === town; p.doll.root.visible = vis; if (p.pet) p.pet.root.visible = vis; if (!vis) { p.tag.hidden = true; continue; }
+    const e = 1 - Math.exp(-dt * 11); p.x += (p.tx - p.x) * e; p.z += (p.tz - p.z) * e; p.y += (p.ty - p.y) * e; p.a = turn(p.a, p.ta, e); p.doll.air = p.y > .08; p.doll.root.position.set(p.x, p.y, p.z); p.doll.root.rotation.y = p.a + (p.doll.pose === 'twirl' ? p.doll.poseT * 7 : 0); p.doll.update(dt, p.v); if (p.pet) tagAlong(p.pet, p.x, p.z, p.a, dt);
     const v = V(p.x, 2.12 + p.y, p.z).project(cam), off = v.z > 1 || Math.abs(v.x) > 1.1 || !$('modal').hidden; p.tag.hidden = off; if (!off) p.tag.style.transform = `translate(-50%,-100%) translate(${((v.x + 1) / 2 * W).toFixed(1)}px,${((1 - v.y) / 2 * H).toFixed(1)}px)`;
   }
 }
 // Browsers stop drawing a hidden tab. A small timer keeps you in step with everyone else
 try { let last = 0; const w = new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),50)']))); w.onmessage = () => { const n = performance.now(); if (Net.on && document.hidden && town) for (let d = Math.min(1, (n - last) / 1000); d > .001; d -= .05) step(Math.min(d, .05)); last = n; }; } catch (e) { }
+
+/* ---------- the house on Maple Lane: a garage to fill, cars to drive and pets to look after ---------- */
+let home = null, car = null; const live = { cars: [], pets: [], pal: null, key: '' }, hearts = [];
+const ownSync = () => { OWN_HOME = S.home.own; if (home) home.userData.sale.visible = !S.home.own; };
+const fund = () => { const k = clamp(S.money / HOUSE_PRICE); return `<p style="margin:14px 0 0"><b>House fund</b> ${cash(Math.min(S.money, HOUSE_PRICE))} of ${cash(HOUSE_PRICE)}</p><div class="fund"><i style="width:${k * 100}%"></i></div>`; };
+function goHome(x = -6, z = 22, a = PI) {
+  cancel(); if (!home) { home = buildHome(); home.environment = boot.env; } for (const d of extras) d.dispose(); extras = []; act = null; mode = 'home'; solid = HBLOCKS; yard = [47.5, 41.5]; car = null; Snd.engine(false); Object.assign(P, { x, z, a, y: 0, vy: 0, home: true }); me.air = false; me.root.visible = true; me.root.scale.setScalar(1); orbit.a = a + PI; orbit.p = .2;
+  grab(); go(home); me.pose = null; me.apply(S.look); shift(0, 0); cam.fov = 46; cam.updateProjectionMatrix(); $('bar').style.left = ''; show('emotes'); Snd.music('home'); hud(); setHud(true); live.key = ''; ownSync(); homeSync(); buddySync();
+}
+// put the owned cars in their bays and the pets in the yard
+function homeSync() {
+  if (!home || scene !== home) return; const key = JSON.stringify([S.home.cars, S.home.pets.map(p => [p.k, p.c]), S.home.pal]); if (key === live.key) return; live.key = key;
+  for (const c of live.cars) if (c) { home.remove(c.root); c.root.traverse(m => m.geometry && m.geometry.dispose()); } for (const p of live.pets) p.m.dispose(); while (HBLOCKS.length && HBLOCKS[HBLOCKS.length - 1].car) HBLOCKS.pop();
+  live.cars = S.home.cars.map((c, i) => { if (!c) return null; const m = makeCar(c.k, c.c); park(m, i); home.add(m.root); return m; });
+  live.pets = S.home.pets.map((p, i) => ({ i, m: makePet(p.k, p.c), x: lerp(PEN.x0 + 2, PEN.x1 - 3, Math.random()), z: lerp(-23, -18, Math.random()), a: Math.random() * TAU, rest: Math.random() * 3, tx: 10, tz: -20 })).filter(p => p.i !== S.home.pal || (p.m.dispose(), false)); for (const p of live.pets) home.add(p.m.root); parked();
+}
+const park = (m, i) => { m.root.position.set(BAYS[i], 0, 5.1 - m.s.L / 2); m.root.rotation.y = 0; m.body.rotation.set(0, 0, 0); m.wheels.forEach(w => w.st.rotation.y = 0); };
+function parked() { while (HBLOCKS.length && HBLOCKS[HBLOCKS.length - 1].car) HBLOCKS.pop(); live.cars.forEach((m, i) => { if (m && !(car && car.i === i)) HBLOCKS.push({ x: BAYS[i], z: m.root.position.z, c: 1, s: 0, hw: m.s.W / 2 + .1, hd: m.s.L / 2 + .1, car: 1, low: 1 }); }); }
+// the pet who comes along follows you at home and in town
+function buddySync() { const p = S.home.pets[S.home.pal], key = p ? p.k + p.c : ''; if (live.palKey !== key) { if (live.pal) live.pal.dispose(); live.palKey = key; live.pal = p ? makePet(p.k, p.c) : null; if (live.pal && live.pal.bubble) live.pal.bubble.visible = true; } if (live.pal) { (mode === 'home' ? home : town).add(live.pal.root); live.pal.root.position.set(P.x - Math.sin(P.a) * 1.4, 0, P.z - Math.cos(P.a) * 1.4); } }
+function palPet(q, k, c) { const ok = typeof k === 'string' && Object.prototype.hasOwnProperty.call(PETS, k), key = ok ? k + c : ''; if (q.petKey === key) return; if (q.pet) q.pet.dispose(); q.petKey = key; q.pet = ok ? makePet(k, /^#[0-9a-f]{6}$/i.test(c) ? c : null) : null; if (q.pet) { if (q.pet.bubble) q.pet.bubble.visible = true; town.add(q.pet.root); q.pet.root.position.set(q.tx, 0, q.tz); } }
+function tagAlong(m, x, z, a, dt) {
+  const r = m.root, tx = x - Math.sin(a) * 1.3 + Math.cos(a) * .7, tz = z - Math.cos(a) * 1.3 - Math.sin(a) * .7, dx = tx - r.position.x, dz = tz - r.position.z, d = Math.hypot(dx, dz); if (d > 12) { r.position.set(tx, 0, tz); return m.update(dt, 0); }
+  const v = d < .35 ? 0 : Math.min(7, d * 3); if (v) { r.rotation.y = turn(r.rotation.y, Math.atan2(dx, dz), 1 - Math.exp(-dt * 9)); r.position.x += dx / d * v * dt; r.position.z += dz / d * v * dt; } else r.rotation.y = turn(r.rotation.y, Math.atan2(x - r.position.x, z - r.position.z), 1 - Math.exp(-dt * 3)); m.update(dt, v);
+}
+function burst(x, y, z, n = 7) { // floating hearts
+  if (!burst.m) burst.m = new THREE.SpriteMaterial({ transparent: true, depthWrite: false, map: canvasTex(64, 64, q => { q.fillStyle = '#e3372e'; q.beginPath(); q.moveTo(32, 56); q.bezierCurveTo(-6, 28, 12, 2, 32, 20); q.bezierCurveTo(52, 2, 70, 28, 32, 56); q.fill(); }, false) });
+  for (let i = 0; i < n; i++) { const s = new THREE.Sprite(burst.m); s.position.set(x + (Math.random() - .5) * .7, y + Math.random() * .3, z + (Math.random() - .5) * .7); s.scale.setScalar(.16 + Math.random() * .14); scene.add(s); hearts.push({ s, t: 0, v: .7 + Math.random() * .7, w: Math.random() * 6 }); }
+}
+const petPet = (m, i) => { me.play('clap', 1.1); m.joy = 1.6; burst(m.root.position.x, m.tall * 1.3 + .2, m.root.position.z); Snd.fx('pet'); toast(PETS[S.home.pets[i].k].say + '!'); };
+function homeFrame(dt) {
+  for (const h of hearts.slice()) { h.t += dt; h.s.position.y += h.v * dt; h.s.position.x += Math.sin(h.t * 5 + h.w) * dt * .25; if (h.t > 1.5) { h.s.parent && h.s.parent.remove(h.s); hearts.splice(hearts.indexOf(h), 1); } }
+  if (live.pal && (scene === town || scene === home)) { live.pal.root.visible = mode !== 'drive' && mode !== 'title'; tagAlong(live.pal, P.x, P.z, P.a, dt); }
+  if (scene !== home) return;
+  for (const p of live.pets) {
+    if (PETS[S.home.pets[p.i].k].swim) { // laps of the pond, coming over to say hello
+      const by = mode === 'home' && Math.hypot(P.x - POND.x, P.z - POND.z) < POND.r + 1.6, wx = p.tx - p.x, wz = p.tz - p.z, w = Math.hypot(wx, wz); let v = .55; if (!p.wet || w < .2) { p.wet = 1; const a = Math.random() * TAU, r = Math.random() * 1.25; p.tx = POND.x + Math.cos(a) * r; p.tz = POND.z + Math.sin(a) * r; if (Math.hypot(p.x - POND.x, p.z - POND.z) > 1.5) { p.x = POND.x; p.z = POND.z; } }
+      if (by) { const a = Math.atan2(P.x - POND.x, P.z - POND.z); p.tx = POND.x + Math.sin(a) * 1.45; p.tz = POND.z + Math.cos(a) * 1.45; if (w < .25) { v = 0; p.a = turn(p.a, a, dt * 4); } }
+      if (v) { p.a = turn(p.a, Math.atan2(wx, wz), dt * 3); const g = Math.min(v * dt, w); p.x += wx / (w || 1) * g; p.z += wz / (w || 1) * g; } p.m.root.position.set(p.x, .07 + .02 * Math.sin(time * 2), p.z); p.m.root.rotation.y = p.a; p.m.update(dt, .5); continue;
+    }
+    const near = mode === 'home' && Math.hypot(P.x - p.x, P.z - p.z) < 2.4, dx = p.tx - p.x, dz = p.tz - p.z, d = Math.hypot(dx, dz), big = p.m.size > .6; let v = 0;
+    if (near) p.a = turn(p.a, Math.atan2(P.x - p.x, P.z - p.z), dt * 5); else if (p.rest > 0) p.rest -= dt; else if (d < .4) { p.rest = 1 + Math.random() * 4; p.tx = lerp(PEN.x0 + 1.3, PEN.x1 - 1.3, Math.random()); p.tz = lerp(PEN.z0 + 1.5, PEN.z1 - 1.3, Math.random()); }
+    else { v = big ? 1.3 : .95; p.a = turn(p.a, Math.atan2(dx, dz), dt * 3); const ox = p.x, oz = p.z; p.x += Math.sin(p.a) * v * dt; p.z += Math.cos(p.a) * v * dt; const w = Math.hypot(p.x - POND.x, p.z - POND.z), m = POND.r + p.m.size * .6; if (w < m && S.home.pets[p.i].k !== 'duck') { p.x = POND.x + (p.x - POND.x) / w * m; p.z = POND.z + (p.z - POND.z) / w * m; } p.x = clamp(p.x, PEN.x0 + .9, PEN.x1 - .9); p.z = clamp(p.z, PEN.z0 + .9, PEN.z1 - .9); if (p.x > 15.8 && p.z < -21) p.z = -21; if (Math.hypot(p.x - ox, p.z - oz) < v * dt * .4) p.rest = .5, p.tx = 10, p.tz = -18; }
+    p.m.root.position.set(p.x, 0, p.z); p.m.root.rotation.y = p.a; p.m.update(dt, v);
+  }
+}
+// what you can do from where you stand at home
+const SPOTS = [
+  { id: 'exit', x: -6, z: 26, r: 1.8, act: 'Back to town', vb: 'Go', go: () => fade(toTown) },
+  { id: 'sale', x: -10.6, z: 19.6, r: 2.8, act: 'Buy this house', vb: 'Buy', no: true, go: () => saleMenu() },
+  { id: 'door', x: -6, z: 7.6, r: 1.7, get act() { return S.home.own ? 'Go to your closet' : 'Buy this house'; }, vb: 'Go in', go: () => S.home.own ? fade(() => openStudio('top', { done: () => fade(() => goHome(-6, 9.6, 0)) })) : saleMenu() },
+  ...BAYS.map((x, i) => ({ id: 'bay' + i, x, z: 7.2, r: 1.9, vb: 'Look', get act() { const c = S.home.cars[i]; return !S.home.own ? 'A three-car garage' : c ? 'Your ' + CARS[c.k].n.toLowerCase() : 'Choose a car for bay ' + (i + 1); }, go: () => S.home.own ? carMenu(i) : saleMenu() })),
+  { id: 'pets', x: 2.4, z: -15.5, r: 2, vb: 'Look', get act() { return S.home.own ? 'Your pets' : 'A yard for pets'; }, go: () => S.home.own ? petMenu() : saleMenu() }
+];
+function homeSpot() {
+  let b = null, s = 9; for (const q of SPOTS) { if (q.no && S.home.own) continue; const d = Math.hypot(P.x - q.x, P.z - q.z); if (d < q.r && d < s) { s = d; b = q; } } if (b) return b;
+  const m = live.pets.map(p => [Math.hypot(P.x - p.x, P.z - p.z), p]).filter(p => p[0] < (PETS[S.home.pets[p[1].i].k].swim ? 2.6 : 1.7)).sort((a, b) => a[0] - b[0])[0]; if (m && m[1].m.joy <= 0) return { id: 'pet' + m[1].i, act: 'Pet ' + S.home.pets[m[1].i].n, vb: 'Pet', go: () => petPet(m[1].m, m[1].i) }; return null;
+}
+// product photos of cars and pets
+function snap(key, make, y, span, a) {
+  if (cache[key]) return cache[key]; const m = make(), hid = thumbs.children.filter(o => o.visible && !o.isLight); hid.forEach(o => o.visible = false); m.root.rotation.y = a; if (m.update) m.update(.01, 0); thumbs.add(m.root); const c = new THREE.PerspectiveCamera(20, 220 / 150, .1, 60), d = span / 2 / Math.tan(PI / 18) / (220 / 150); c.position.set(0, y + d * .16, d); c.lookAt(0, y, 0);
+  const pr = R.getPixelRatio(), hw = R.domElement; R.setScissorTest(true); R.setViewport(0, 0, 220, 150); R.setScissor(0, 0, 220, 150); R.render(thumbs, c); const o = document.createElement('canvas'); o.width = 220; o.height = 150; o.getContext('2d').drawImage(hw, 0, hw.height - 150 * pr, 220 * pr, 150 * pr, 0, 0, 220, 150); R.setScissorTest(false); R.setViewport(0, 0, W, H);
+  thumbs.remove(m.root); hid.forEach(o => o.visible = true); m.root.traverse(q => q.geometry && q.geometry.dispose()); return cache[key] = o;
+}
+const carPic = (k, c) => snap('car' + k + c, () => makeCar(k, c), .7, k === 'limo' ? 6.6 : 5.2, 2.45 - PI / 2), petPic = (k, c) => snap('pet' + k + c, () => makePet(k, c), PETS[k].price > 2000 ? .85 : PETS[k].swim ? .24 : .42, PETS[k].price > 2000 ? 3.1 : PETS[k].swim ? 1.25 : 1.7, .6);
+const pics = () => $('card').querySelectorAll('canvas[data-pic]').forEach(c => { const [t, k, q] = c.dataset.pic.split(':'); c.getContext('2d').drawImage(t === 'car' ? carPic(k, q) : petPic(k, q), 0, 0); });
+const pic = (t, k, c) => `<canvas width="220" height="150" data-pic="${t}:${k}:${c}"></canvas>`, short = p => S.money < p ? `<small>${cash(p)}</small>Need ${cash(p - S.money)} more` : `<small>${cash(p)}</small>`;
+function saleMenu() { const ok = S.money >= HOUSE_PRICE; modal(`<h2>12 Maple Lane</h2><p>A house of your own, with a closet, a pool, a garage for three cars and a fenced yard for up to ${PEN_MAX} pets. There is a loop road outside for a drive.</p>${fund()}<p>${ok ? 'You have enough. It is yours if you want it.' : `Earn ${cash(HOUSE_PRICE - S.money)} more in shows and games, and it is yours.`}</p><div class="row">${ok ? `<button class="go" data-home="buy">Buy it for ${cash(HOUSE_PRICE)}</button>` : ''}<button ${ok ? '' : 'class="go"'} data-x>${ok ? 'Not yet' : 'Keep looking around'}</button></div>`); }
+function carMenu(i) {
+  const c = S.home.cars[i];
+  if (c) modal(`<h2>${CARS[c.k].n}</h2><div class="it car" style="cursor:default;padding:0">${pic('car', c.k, c.c)}</div><h3 style="margin:14px 0 8px">Paint, free</h3><div class="sw">${COLORS.map(q => `<button style="background:${q}" aria-label="Colour ${q}" aria-pressed="${q === c.c}" data-home="paint" data-v="${i}:${q}"></button>`).join('')}</div><div class="row"><button class="go" data-home="drive" data-v="${i}">Drive it</button><button data-home="sell" data-v="${i}">Sell for ${cash(CARS[c.k].price / 2)}</button><button data-x>Close</button></div>`);
+  else modal(`<h2>Choose a car for bay ${i + 1}</h2><p>You have ${cash(S.money)}. Your garage holds ${GARAGE}.</p><div class="grid">${Object.entries(CARS).map(([k, q]) => `<button class="it car" data-home="car" data-v="${i}:${k}" ${S.money < q.price ? 'disabled' : ''}>${pic('car', k, q.c)}<b>${q.n}</b>${q.d}${short(q.price)}</button>`).join('')}</div><div class="row"><button data-x>Not now</button></div>`, true); pics();
+}
+function petMenu() {
+  const H = S.home; modal(`<h2>Your pets</h2><p>${H.pets.length ? 'One of them can come along with you, even into town.' : 'The yard is empty. Who would you like to bring home?'}</p>${H.pets.map((p, i) => `<div class="petrow">${pic('pet', p.k, p.c)}<div><input type="text" maxlength="14" aria-label="Name" data-pet="${i}" value="${esc(p.n)}"><div class="ch"><button data-home="pal" data-v="${i}" aria-pressed="${H.pal === i}">${H.pal === i ? 'Coming with you' : 'Bring along'}</button><button data-home="coat" data-v="${i}">Change colour</button></div></div></div>`).join('')}<h3 style="margin:18px 0 8px">Adopt ${H.pets.length ? 'another' : 'a pet'}</h3>${H.pets.length >= PEN_MAX ? '<p>Your yard is full.</p>' : `<div class="grid">${Object.entries(PETS).map(([k, q]) => `<button class="it pet" data-home="adopt" data-v="${k}" ${S.money < q.price ? 'disabled' : ''}>${pic('pet', k, q.c)}<b>${q.n}</b>${short(q.price)}</button>`).join('')}</div>`}<div class="row"><button class="go" data-x>Done</button></div>`, true); pics();
+}
+$('card').addEventListener('input', e => { const i = e.target.dataset && e.target.dataset.pet; if (i !== undefined && S.home.pets[i]) { S.home.pets[i].n = e.target.value.trim().slice(0, 14) || PETS[S.home.pets[i].k].n; save(); } });
+function homeClick(a, v, b) {
+  const H = S.home, [i, q] = String(v || '').split(':'), keep = f => { const y = $('card').scrollTop; f(); $('card').scrollTop = y; };
+  if (a === 'buy' && !H.own && S.money >= HOUSE_PRICE) { H.own = true; pay(-HOUSE_PRICE, true); ownSync(); $('modal').hidden = true; Snd.fx('win'); Snd.fx('cheer'); toast('Welcome home!'); me.play('cheer', 4); for (let k = 0; k < 4; k++) burst(P.x + (Math.random() - .5) * 4, 1.6 + k * .4, P.z + (Math.random() - .5) * 4, 9); }
+  if (!H.own) return;
+  if (a === 'car' && CARS[q] && !H.cars[i] && S.money >= CARS[q].price) { H.cars[i] = { k: q, c: CARS[q].c }; pay(-CARS[q].price); homeSync(); toast('It’s yours!'); burst(BAYS[i], 2, 6, 12); carMenu(+i); }
+  if (a === 'paint' && H.cars[i]) { H.cars[i].c = q; save(); homeSync(); Snd.fx('wear'); keep(() => carMenu(+i)); }
+  if (a === 'sell' && H.cars[i]) { if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Really sell it?'; return; } const p = CARS[H.cars[i].k].price / 2; H.cars[i] = null; pay(p); homeSync(); carMenu(+i); }
+  if (a === 'drive' && H.cars[i]) { $('modal').hidden = true; fade(() => getIn(+i)); }
+  if (a === 'adopt' && PETS[v] && H.pets.length < PEN_MAX && S.money >= PETS[v].price) { H.pets.push({ k: v, c: PETS[v].c, n: PETS[v].n }); pay(-PETS[v].price); homeSync(); Snd.fx('pet'); toast(PETS[v].say + '!'); keep(petMenu); }
+  if (a === 'pal' && H.pets[i]) { H.pal = H.pal === +i ? -1 : +i; save(); homeSync(); buddySync(); keep(petMenu); }
+  if (a === 'coat' && H.pets[i]) { const p = H.pets[i], l = PETC.includes(PETS[p.k].c) ? PETC : [PETS[p.k].c, ...PETC]; p.c = l[(l.indexOf(p.c) + 1) % l.length]; save(); homeSync(); buddySync(); Snd.fx('wear'); keep(petMenu); }
+}
+
+// driving: throttle, brakes and grip, with the wheels steering the front
+function getIn(i) {
+  const m = live.cars[i]; if (!m) return; car = { m, i, x: m.root.position.x, z: m.root.position.z, a: 0, v: 0, st: 0, t: 0 }; parked(); mode = 'drive'; show(); Snd.engine(true); Snd.fx('good'); orbit.d = Math.max(orbit.d, 6.5); followCam.d = 8; car.cam = 0; nearP = OUT; $('near').hidden = false; $('near').dataset.p = '';
+  me.pose = null; me.air = false; P.y = 0; me.root.visible = !!m.s.open; if (!m.s.open) toast(m.s.n);
+}
+const OUT = { id: 'out', act: 'Get out', go: () => getOut() };
+function getOut() { if (!car) return; const c = car; Snd.fx('tap'); Snd.engine(false); fade(() => { if (car !== c) return; const i = c.i; park(c.m, i); car = null; goHome(BAYS[i], 9.6, PI); }); }
+function drive(dt) {
+  const c = car, s = c.m.s, busy = !$('modal').hidden, up = keys.KeyW || keys.ArrowUp, dn = keys.KeyS || keys.ArrowDown, gas = busy ? 0 : Math.max(up ? 1 : 0, pad.gas || 0), brake = !busy && (dn || pad.brake), turnIn = busy ? 0 : clamp((keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + pad.x, -1, 1);
+  const X = Math.abs(c.x), Z = Math.abs(c.z), onRoad = X > 36.7 || Z > 30.7 || c.x > 2.6 && c.x < 16.4 && c.z > 0, top = onRoad ? s.top : s.top * .45;
+  c.v += gas * s.pull * dt * (1 - clamp(c.v / top, 0, 1)); if (brake) c.v -= (c.v > .2 ? 17 : s.pull * .6) * dt; c.v -= c.v * (onRoad ? .22 : .9) * dt; if (!gas && !brake && Math.abs(c.v) < .15) c.v = 0; c.v = clamp(c.v, -6, s.top); if (c.v > top) c.v -= (c.v - top) * 2 * dt;
+  c.st = lerp(c.st, turnIn * lerp(.6, .16, clamp(c.v / 26)), 1 - Math.exp(-dt * 7)); const yaw = c.v / (s.L * .62) * Math.tan(c.st); c.a -= clamp(yaw, -2.4, 2.4) * dt;
+  c.x += Math.sin(c.a) * c.v * dt; c.z += Math.cos(c.a) * c.v * dt; let bumped = 0;
+  for (const e of [s.L / 2 - .9, 0, -s.L / 2 + .9]) { const o = { x: c.x + Math.sin(c.a) * e, z: c.z + Math.cos(c.a) * e }, ox = o.x, oz = o.z; collide(o, .95); const dx = o.x - ox, dz = o.z - oz, d = Math.hypot(dx, dz); if (d > .001) { c.x += dx; c.z += dz; bumped = Math.max(bumped, Math.abs((dx * Math.sin(c.a) + dz * Math.cos(c.a)) / d)); } }
+  if (bumped) { if (Math.abs(c.v) > 4 && bumped > .5) { Snd.hit(Snd.ctx ? Snd.ctx.currentTime : 0, .18, 300, .8, .5, Snd.out); c.v *= -.25; } else c.v *= 1 - bumped * .25; }
+  const m = c.m; m.root.position.set(c.x, 0, c.z); m.root.rotation.y = c.a; for (const w of m.wheels) { w.sp.rotation.x += c.v / s.wr * dt; if (w.f) w.st.rotation.y = -c.st; } c.lean = lerp(c.lean || 0, clamp(yaw * c.v * .006, -.07, .07), 1 - Math.exp(-dt * 5)); c.dip = lerp(c.dip || 0, brake && c.v > 1 ? .035 : gas && c.v < top * .8 ? -.022 : 0, 1 - Math.exp(-dt * 5)); m.body.rotation.z = -c.lean; m.body.rotation.x = c.dip;
+  P.x = c.x; P.z = c.z; P.a = c.a;
+  if (s.open) { const sx = .38, sz = -.28; me.root.position.set(c.x + Math.cos(c.a) * sx + Math.sin(c.a) * sz, m.seatY + .03, c.z - Math.sin(c.a) * sx + Math.cos(c.a) * sz); me.root.rotation.y = c.a; if (me.pose !== 'drive') me.play('drive', 1e9); me.update(dt, 0); }
+  Snd.rev(clamp(Math.abs(c.v) / s.top), gas, s.wr > .4 ? .8 : s.top > 30 ? 1.25 : 1);
+  // chase camera
+  const d = (orbit.d + s.L * .55) * (H > W ? 1.35 : 1), e = 1 - Math.exp(-dt * (c.cam ? 5 : 1000)), back = c.v < -1 ? PI : 0; c.cam = c.cam === 0 ? c.a : turn(c.cam, c.a + back * 0, e) || 1e-6; let q = d; for (let k = 2; k < d; k += .4) if (inBlock(c.x - Math.sin(c.cam) * k, c.z - Math.cos(c.cam) * k)) { q = Math.max(2.4, k - .5); break; } c.d = c.d === undefined || q < c.d ? q : lerp(c.d, q, 1 - Math.exp(-dt * 3));
+  cam.position.set(c.x - Math.sin(c.cam) * c.d, 1.1 + c.d * .24, c.z - Math.cos(c.cam) * c.d); cam.lookAt(c.x + Math.sin(c.cam) * 2, 1.15, c.z + Math.cos(c.cam) * 2);
+  const u = home.userData.sun; u.target.position.set(c.x, 0, c.z); u.position.set(c.x + 13, 24, c.z + 15);
+  $('near').hidden = busy || touch && !pad.on; nearP = OUT; if ($('near').dataset.p !== 'out') { $('near').dataset.p = 'out'; $('near').innerHTML = `<kbd>${pad.on || touch ? '○' : 'E'}</kbd>Get out`; }
+  if ((c.t -= dt) < 0) { c.t = .15; if (!busy) { $('bar').hidden = false; $('bar').innerHTML = `<span class="spd">${Math.round(Math.abs(c.v) * 2.237)}</span> mph`; } }
+}
 
 /* ---------- PS5 (or any standard) controller ---------- */
 // Button numbers: 0 cross, 1 circle, 2 square, 3 triangle, 4 L1, 5 R1, 6 L2, 7 R2, 8 Create, 9 Options, 10 L3, 11 R3, 12-15 d-pad up, down, left, right
@@ -508,8 +633,8 @@ function pollPad(dt) {
   rumbler = p.g.vibrationActuator && p.g.vibrationActuator.playEffect ? p.g.vibrationActuator : null;
   const [lx, ly, rx, ry] = p.a.map(dead), hit = i => p.b[i] && !was[i], any = p.b.some((v, i) => v && !was[i]);
   if (any || Math.hypot(lx, ly) > .3 || Math.hypot(rx, ry) > .3) usePad(true); if (!pad.on) { p.b.forEach((v, i) => was[i] = v); return; }
-  const z = zone(), free = $('modal').hidden, walking = (mode === 'town' || mode === 'dash') && free;
-  pad.x = walking ? lx : 0; pad.y = walking ? ly : 0; pad.run = walking && (p.b[7] || p.b[10]);
+  const z = zone(), free = $('modal').hidden, walking = roam() && free, driving = mode === 'drive' && free;
+  pad.x = walking || driving ? lx : 0; pad.gas = driving ? Math.max(p.b[7] ? 1 : 0, (p.g.buttons[7] || {}).value || 0) : 0; pad.brake = driving && p.b[6]; pad.y = walking ? ly : 0; pad.run = walking && (p.b[7] || p.b[10]);
   if (walking) { if (rx || ry) pad.look = 1.2; else pad.look -= dt; orbit.a -= rx * Math.abs(rx) * dt * 3.2; orbit.p = clamp(orbit.p + ry * Math.abs(ry) * dt * 1.9, .02, 1.1); if (p.b[4]) wheel(1 + dt * 1.2); if (p.b[5]) wheel(1 - dt * 1.2); }
   if (z) {
     keepCursor(z);
@@ -521,8 +646,9 @@ function pollPad(dt) {
   else if (!free) {
     $('card').scrollTop += ry * dt * 900; const x = $('card').querySelector('[data-x]') || $('card').querySelector('[data-do=town]'); hint(tip(['✕', 'Choose'], ['○', 'Back']));
     if (hit(0)) press1(); else if (x && (hit(1) || hit(9) && x.dataset.x !== undefined)) x.click();
-  } else if (mode === 'town') {
-    hint(tip(['R2', 'Run'], ['✕', nearP ? 'Go in' : 'Jump'], ['△', 'Places'], ['Options', 'Menu']));
+  } else if (driving) { hint(tip(['R2', 'Gas'], ['L2', 'Brake, reverse'], ['Left stick', 'Steer'], ['✕', 'Horn'], ['○', 'Get out'])); if (hit(0)) Snd.fx('horn'); else if (hit(1)) getOut(); else if (hit(9)) $('bMenu').click(); }
+  else if (mode === 'town' || mode === 'home') {
+    hint(tip(['R2', 'Run'], ['✕', nearP ? nearP.vb || 'Go in' : 'Jump'], ['△', 'Places'], ['Options', 'Menu']));
     townKeys(hit);
   } else if (mode === 'dash') { hint(tip(['R2', 'Run'], ['✕', 'Jump'], ['Options', 'Pause'])); if (hit(0)) jump(); }
   else if (mode === 'studio') {
@@ -568,14 +694,17 @@ for (const s of document.querySelectorAll('#vp .st')) { // analog: the further y
   s.addEventListener('pointerdown', e => { if (id !== null) return; e.preventDefault(); id = e.pointerId; try { s.setPointerCapture(id); } catch (x) { } go(e); }); s.addEventListener('pointermove', e => { if (e.pointerId === id) go(e); });
   const up = e => { if (e.pointerId !== id) return; id = null; vp.a[n] = vp.a[n + 1] = 0; if (!n) vp.run = false; s.classList.remove('dn'); dot.style.transform = ''; }; s.addEventListener('pointerup', up); s.addEventListener('pointercancel', up); s.addEventListener('lostpointercapture', up);
 }
+const caps = [[0, 'Jump', 'Horn'], [1, 'Twirl', 'Get out'], [2, 'Cheer', 'Horn'], [6, 'Centre', 'Brake'], [7, 'Run', 'Gas']]; caps.now = false;
 function pollTouch(dt) {
-  const v = touch && !pad.on && (mode === 'town' || mode === 'dash') && $('modal').hidden;
+  const wheelOn = mode === 'drive', v = touch && !pad.on && (roam() || wheelOn) && $('modal').hidden;
   if (v !== vp.on) { vp.on = v; $('vp').hidden = !v; document.body.classList.toggle('vp', v); vpClear(); if (!pad.on) { pad.x = pad.y = 0; pad.run = false; } }
   if (!v) return; const [lx, ly, rx, ry] = vp.a.map(dead);
+  if (caps.now !== wheelOn) { caps.now = wheelOn; for (const [i, a, b] of caps) document.querySelector(`#vp [data-b="${i}"] small`).textContent = wheelOn ? b : a; $('vx').parentNode.classList.remove('hot'); }
+  if (wheelOn) { pad.x = lx; pad.gas = vp.b[7] ? 1 : Math.max(0, -ly - .35) * 1.5; pad.brake = !!vp.b[6]; shift(0, H > W ? H * .13 : 0); const t = vp.tap; vp.tap = []; if (t[0] || t[2]) Snd.fx('horn'); else if (t[1]) getOut(); else if (t[3]) $('bMap').click(); else if (t[9]) $('bMenu').click(); else if (t[8]) $('bSnd').click(); return; }
   pad.x = lx; pad.y = ly; pad.run = vp.run || !!vp.b[7]; if (rx || ry) pad.look = 1.2; else pad.look -= dt;
   orbit.a -= rx * Math.abs(rx) * dt * 3.2; orbit.p = clamp(orbit.p + ry * Math.abs(ry) * dt * 1.9, .02, 1.1); if (vp.b[4]) wheel(1 + dt * 1.2); if (vp.b[5]) wheel(1 - dt * 1.2);
-  shift(0, H > W ? H * .13 : 0); const t = nearP && mode === 'town' ? 'Go in' : 'Jump'; if ($('vx').textContent !== t) { $('vx').textContent = t; $('vx').parentNode.classList.toggle('hot', t !== 'Jump'); }
-  const tap = vp.tap; vp.tap = []; const hit = i => tap[i]; if (mode === 'town') townKeys(hit); else if (hit(0)) jump(); else if (hit(6)) centre(); else if (hit(9)) pause(); else if (hit(8)) $('bSnd').click();
+  shift(0, H > W ? H * .13 : 0); const t = nearP && mode !== 'dash' ? nearP.vb || 'Go in' : 'Jump'; if ($('vx').textContent !== t) { $('vx').textContent = t; $('vx').parentNode.classList.toggle('hot', t !== 'Jump'); }
+  const tap = vp.tap; vp.tap = []; const hit = i => tap[i]; if (mode !== 'dash') townKeys(hit); else if (hit(0)) jump(); else if (hit(6)) centre(); else if (hit(9)) pause(); else if (hit(8)) $('bSnd').click();
 }
 
 /* ---------- main loop ---------- */
@@ -585,21 +714,22 @@ function step(dt) {
   const open = !$('modal').hidden; if (wasOpen && !open) grab(); wasOpen = open; if (paused()) return;
   time += dt; for (const j of jobs.slice()) { let ok = false; try { ok = j.f(); } catch (e) { jobs.splice(jobs.indexOf(j), 1); j.no(e); continue; } if (ok) { const i = jobs.indexOf(j); if (i >= 0) jobs.splice(i, 1); j.ok(); } }
   if (mode === 'title') { crowd(dt); me.root.position.set(2.0, 0, 11.5); me.root.rotation.y = -.25; if (!me.pose) me.play(pick(['hip', 'wave', 'peace', 'vogue']), 3); me.update(dt); const n = W / H < 1; cam.position.set(n ? 1.8 : .9, n ? 1.7 : 1.35, n ? 18 : 16); cam.lookAt(n ? 1.9 : .75, n ? .6 : 1.35, 10); const u = town.userData.sun; u.target.position.set(1, 0, 8); u.position.set(14, 24, 23); }
-  else if (mode === 'town' || mode === 'dash') { walk(dt); if (mode === 'town') nearby(); else $('near').hidden = true; coins.forEach((c, i) => { c.m.rotation.y = time * 3 + i; c.m.position.y = .9 + .1 * Math.sin(time * 4 + i); }); }
+  else if (mode === 'drive') drive(dt);
+  else if (roam()) { walk(dt); if (mode !== 'dash') nearby(); else $('near').hidden = true; coins.forEach((c, i) => { c.m.rotation.y = time * 3 + i; c.m.position.y = .9 + .1 * Math.sin(time * 4 + i); }); }
   else if (mode === 'studio' || mode === 'copy') studioFrame(dt); else if (mode === 'show') { showFrame(dt); confettiTick(dt); } else if (mode === 'beat') { beatFrame(dt); confettiTick(dt); }
   $('bQuit').hidden = !(['show', 'dash', 'copy', 'beat'].includes(mode) || mode === 'studio' && brief) || !$('modal').hidden;
-  netFrame(dt);
+  netFrame(dt); homeFrame(dt);
   if (scene === town) { town.userData.tick(time); if (mode !== 'title') Snd.ear(P.x, 1.6, P.z, P.x - cam.position.x, P.z - cam.position.z); const q = 1 + .16 * Snd.thump(); for (const m of town.userData.cones) m.scale.set(q, q, 1 + (q - 1) * 4); }
 }
 function frame(t) { requestAnimationFrame(frame); const dt = Math.min(.05, (t - prevT) / 1000 || .016); prevT = t; pollPad(dt); pollTouch(dt); step(dt); cam.updateProjectionMatrix(); R.render(scene, cam); }
 async function boot() {
   try { await Promise.race([Promise.all([document.fonts.load("40px 'Bagel Fat One'"), document.fonts.load('700 16px Figtree')]), new Promise(r => setTimeout(r, 2500))]); } catch (e) { }
-  town = buildTown(); studio = buildStudio(); stage = buildStage(); const env = makeEnv(R); town.environment = studio.environment = stage.environment = env;
+  town = buildTown(); studio = buildStudio(); stage = buildStage(); const env = makeEnv(R); town.environment = studio.environment = stage.environment = env; boot.env = env;
   thumbs = new THREE.Scene(); thumbs.background = C('#ffe9ee'); thumbs.environment = env; lightsFor(thumbs, .7, .6).castShadow = false;
   for (let i = 0; i < (touch ? 6 : 9); i++) { const a = i / 9 * TAU, d = new Doll(randomLook()); const n = { doll: d, x: Math.cos(a) * 7.5, z: Math.sin(a) * 7.5, a, tx: Math.cos(a + 1) * 9, tz: Math.sin(a + 1) * 9, left: 14, rest: 0 }; town.add(d.root); npcs.push(n); }
   go(town); size(); hud(); setHud(false); show(); $('hud').hidden = true; $('bFs').hidden = !(fsOK || touch); document.body.classList.toggle('touch', touch); $('play').textContent = Net.askRoom ? 'Join your friends' : S.met ? 'Keep playing' : 'Play'; $('pals').hidden = !!Net.askRoom || Net.askHost; requestAnimationFrame(frame);
   $('play').onclick = () => { if (touch && fsOK && !fsOn()) full(true); Snd.place = S.place; Snd.pin = S.song >= 0; if (Snd.pin) Snd.cur = S.song; Snd.start(); Snd.toggle(S.sound); $('title').remove(); $('hud').hidden = false; if (S.met) { toTown(); return goRoom(); } toTown(); modal(`<h2>Welcome to Strut Street</h2><p>You have ${cash(S.money)} and a head full of ideas. Visit the shops around the square, then follow the red carpet to the Runway Hall. The three games on the south side pay cash too.</p><label class="f">What should we call you?<input type="text" id="nm" maxlength="16" placeholder="Your runway name"></label><p>${touch ? 'Walk with the left stick and look around with the right one. At a red ring, press ✕ to go in.' : 'Walk with the arrow keys (or W A S D), hold Shift to run, drag to look around, and press E at a red ring to go in. A PS5 controller works too: press any button on it.'}</p><div class="row"><button class="go" data-x data-pend>Let’s go</button></div>`); S.met = true; };
 }
-window.__game = { Net, pals, get FS() { return FS; }, callShow, styled: () => finish(), get S() { return S; }, P, step, me, get mode() { return mode; }, enter, PLACES, startShow, toTown, get act() { return act; }, tryPose, press: l => press(l), pollPad, pollTouch, vp, get cursor() { return cursor; }, pad, get notes() { return notes; }, get coins() { return coins; }, get queue() { return queue; }, orbit };
+window.__game = { get home() { return home; }, get car() { return car; }, goHome, drive, homeSpot: () => nearP, live, Net, pals, get FS() { return FS; }, callShow, styled: () => finish(), get S() { return S; }, P, step, me, get mode() { return mode; }, enter, PLACES, startShow, toTown, get act() { return act; }, tryPose, press: l => press(l), pollPad, pollTouch, vp, get cursor() { return cursor; }, pad, get notes() { return notes; }, get coins() { return coins; }, get queue() { return queue; }, orbit };
 boot();
 })();
