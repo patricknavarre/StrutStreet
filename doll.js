@@ -538,6 +538,10 @@ class Doll {
 }
 /* ---------- poses and emotes: joint angles over time ---------- */
 const POSES = {
+  work: t => ({ armL: [-.62, 0, -.1], armR: [-.62, 0, .1], foreL: [-.95 + .16 * Math.sin(t * 7), 0, .3], foreR: [-.95 - .16 * Math.sin(t * 7), 0, -.3], head: [.22, .1 * Math.sin(t * 1.4), 0] }),
+  carry: () => ({ armL: [-.45, 0, -.12], armR: [-.45, 0, .12], foreL: [-1.15, 0, .28], foreR: [-1.15, 0, -.28] }),
+  eat: t => { const k = .5 + .5 * Math.sin(t * 7.8 - 1.2); return { armR: [-.75 - .3 * k, 0, .1], foreR: [-1.35 - .55 * k, 0, -.42], armL: [-.1, 0, -.12], foreL: [-.3, 0, .1], head: [.06 * k, 0, 0] }; },
+  dine: t => { const k = Math.max(0, Math.sin(t * 2.6)); return { legL: [-1.5, 0, -.07], legR: [-1.5, 0, .07], shinL: [1.45, 0, 0], shinR: [1.45, 0, 0], armR: [-.6 - .35 * k, 0, .1], foreR: [-1.0 - .95 * k, 0, -.38], armL: [-.5, 0, -.14], foreL: [-.95, 0, .3], head: [.16 - .12 * k, 0, 0] }; },
   hip: () => ({ armR: [.1, 0, .78], foreR: [0, 0, -1.66], armL: [.05, 0, -.18], foreL: [-.15, 0, 0], body: [0, -.25, .07], legR: [-.1, .3, .12], shinR: [.2, 0, 0], legL: [0, 0, -.1], head: [-.06, .3, -.08], sway: -.03 }),
   power: () => ({ armR: [.1, 0, .8], foreR: [0, 0, -1.68], armL: [.1, 0, -.8], foreL: [0, 0, 1.68], legL: [0, 0, -.2], legR: [0, 0, .2], head: [-.12, 0, 0] }),
   peace: () => ({ armR: [-.5, 0, .7], foreR: [-1.9, 0, -.35], armL: [.1, 0, -.78], foreL: [0, 0, 1.66], body: [0, .15, -.08], legL: [-.15, 0, -.05], shinL: [.35, 0, 0], head: [0, .1, .2], sway: .03 }),

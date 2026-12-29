@@ -19,16 +19,21 @@ function sign(text, bg, fg, w = 1024, h = 200) {
 }
 const PLACES = [
   { id: 'hall', n: 'The Runway Hall', x: 0, z: -27, c: '#e3372e', w: 15, h: 8, act: 'Enter a show' },
-  { id: 'clothes', n: 'Hem & Haw Clothes', x: -19.5, z: -17, c: '#ff9db8', w: 9.5, h: 5.4, act: 'Shop clothes', tab: 'top' },
-  { id: 'hair', n: 'Curl Up Salon', x: 19.5, z: -17, c: '#ffd166', w: 9.5, h: 5.4, act: 'Change your hair', tab: 'hair' },
-  { id: 'beauty', n: 'Blush Beauty Bar', x: -26, z: 1, c: '#7fd1c7', w: 9, h: 5, act: 'Do your makeup', tab: 'makeup' },
-  { id: 'shoes', n: 'Sole Mates Shoes', x: 26, z: 1, c: '#8ec9f0', w: 9, h: 5, act: 'Shop shoes', tab: 'shoes' },
+  { id: 'clothes', n: 'Hem & Haw Clothes', x: -19.5, z: -17, c: '#ff9db8', w: 9.5, h: 5.4, act: 'Go in', shop: 1 },
+  { id: 'hair', n: 'Curl Up Salon', x: 19.5, z: -17, c: '#ffd166', w: 9.5, h: 5.4, act: 'Go in', shop: 1 },
+  { id: 'beauty', n: 'Blush Beauty Bar', x: -26, z: 1, c: '#7fd1c7', w: 9, h: 5, act: 'Go in', shop: 1 },
+  { id: 'shoes', n: 'Sole Mates Shoes', x: 26, z: 1, c: '#8ec9f0', w: 9, h: 5, act: 'Go in', shop: 1 },
   { id: 'dash', n: 'Coin Dash', x: -18.5, z: 18, c: '#ffc93d', w: 7, h: 4, act: 'Play Coin Dash' },
   { id: 'copy', n: 'Copycat Studio', x: 0, z: 26, c: '#b7e07a', w: 9, h: 5, act: 'Play Copycat' },
   { id: 'beat', n: 'Beat Booth', x: 18.5, z: 18, c: '#ff8a5c', w: 7, h: 4, act: 'Play Beat Strut' },
+  { id: 'market', n: 'Fresh Pick Market', x: -26.4, z: -8.3, c: '#a5d67a', w: 6.4, h: 4.6, act: 'Shop for groceries', shop: 1 },
+  { id: 'bakery', n: 'Crumbs Bakery', x: 26.4, z: -8.3, c: '#ffb3cf', w: 6.4, h: 4.6, act: 'Go into the bakery', shop: 1 },
+  { id: 'diner', n: 'Sunny Side Diner', x: 10.3, z: 25.8, c: '#ff8f7a', w: 6.4, h: 4.6, act: 'Go in to eat', shop: 1 },
+  { id: 'pizza', n: 'Dough Re Mi Pizza', x: -10.3, z: 25.8, c: '#6cc08b', w: 6.4, h: 4.6, act: 'Go in to eat', shop: 1 },
   { id: 'design', n: 'Room Rumble', x: -26.2, z: 11.5, c: '#b79be8', w: 6, h: 4.2, act: 'Enter a decorating contest' },
   { id: 'home', gate: true, n: 'Maple Lane', x: 26.2, z: 11, get act() { return OWN_HOME ? 'Go home' : 'See the house for sale'; } }
 ];
+const ROOFS = { market: 'apple', bakery: 'cupcake', diner: 'burger', pizza: 'pizza' }; // giant food on the food shops
 const SPEAKERS = []; // where the town's speakers hang: x, y, z
 let OWN_HOME = false; // set by the game once the house is bought
 const BLOCKS = []; // things you cannot walk through
@@ -86,6 +91,7 @@ function buildTown() {
         if (g === 'hair') { b.add(rod(.5, .5, 2.2, 0, y + 1.3, -.6, 24), white); for (let i = 0; i < 3; i++) b.add(lock(Array.from({ length: 13 }, (_, k) => { const a = k / 12 * TAU * 1.5 + i * TAU / 3; return [Math.sin(a) * .5, y + .3 + k / 12 * 2, Math.cos(a) * .5]; }), .09, 1, 6, 40), flat(['#e3372e', '#2a5bd7', '#ff5c9a'][i]), 0, 0, -.6); b.add(ball(.6, 0, y + 2.6, -.6), gold); }
         if (g === 'beauty') { b.add(rod(.55, .6, 1.1, 0, y + .8, -.6), gold); b.add(rod(.42, .42, .8, 0, y + 1.6, -.6), flat('#d9304c', .3)); b.add(ball(.42, 0, y + 2, -.6, 1, 1.25, 1), flat('#d9304c', .3)); }
         if (g === 'shoes') { const S = [foot(.006, { top: .55, sole: .006, toe: .02 }), rod(.016, .006, .11, 0, -.12, -.045)]; const m = merge(S); m.rotateX(.6).scale(13, 13, 13).rotateY(PI / 2).translate(-.5, y + 2.1, -.6); b.add(m, flat('#e3372e', .25)); }
+        if (FOODS[ROOFS[g]]) { const f = new Batch(); FOODS[ROOFS[g]].m(f); const k = g === 'pizza' ? 7 : 13; for (const [m, gs] of f.m) for (const q of gs) b.add(g === 'pizza' ? q.rotateX(1.15).scale(k, k, k).translate(0, y + 1.35, -.6) : q.scale(k, k, k).translate(0, y + .3, -.6), m); }
         if (g === 'dash') for (let i = 0; i < 4; i++) b.add(rod(.8, .8, .22, .06 * (i % 2), y + .35 + i * .26, -.6, 28), gold);
         if (g === 'copy') for (const q of [-1, 1]) { b.add(new THREE.ConeGeometry(.55, 1.1, 4).rotateY(PI / 4), dk, q * 1.1, y + .8, -.6); }
         if (g === 'beat') { b.add(ball(1, 0, y + 1.2, -.6), cloth('#cfd5e0', 'sequin', '#ff5c9a')); }
@@ -104,7 +110,7 @@ function buildTown() {
   s.userData.tick = t => { for (let i = 0; i < dn; i++) { const u = (t * .75 + i / dn * 7.3) % 1, a = i * 2.4, top = i % 3, v = top ? .95 : 2.1, y0 = top ? 3.4 : 2.3, r0 = top ? .1 : 1.2; dp[i * 3] = Math.cos(a) * (r0 + u * (top ? .95 : 1.1)); dp[i * 3 + 2] = Math.sin(a) * (r0 + u * (top ? .95 : 1.1)); dp[i * 3 + 1] = y0 + (top ? 1.6 : .6) * u - (top ? 2.75 : 2.2) * u * u; } dg.attributes.position.needsUpdate = true; mk.forEach((m, i) => m.scale.setScalar(1 + .07 * Math.sin(t * 3 + i))); };
   // trees, lamps, benches, planters
   const R = rnd(42), tree = (x, z, k, m) => { b.add(rod(.12 * k, .2 * k, 2.2 * k, x, 1.1 * k, z, 10), wood); for (const [u, v, w, q] of [[0, 3, 0, 1.15], [.75, 2.6, .2, .8], [-.7, 2.65, -.1, .85], [.1, 2.7, .75, .8], [0, 2.7, -.7, .8], [0, 3.7, 0, .75]]) b.add(ball(q * k, x + u * k, v * k, z + w * k, 1, .9, 1, 9), m); };
-  for (const [x, z] of [[-11, -20], [11, -20], [-26, -8.5], [26, -8.5], [-25.5, 11], [-9.5, 25], [9.5, 25]]) { tree(x, z, 1.1, leaf[2]); b.add(rod(1.2, 1.1, .5, x, .25, z, 24), white); BLOCKS.push({ x, z, r: 1.5 }); }
+  for (const [x, z] of [[-11, -20], [11, -20], [-25.5, 11]]) { tree(x, z, 1.1, leaf[2]); b.add(rod(1.2, 1.1, .5, x, .25, z, 24), white); BLOCKS.push({ x, z, r: 1.5 }); }
   for (let i = 0; i < 46; i++) { const a = i / 46 * TAU + R() * .1, r = 38 + R() * 16; tree(Math.cos(a) * r, Math.sin(a) * r, 1.4 + R() * 1.1, leaf[i % 3 === 0 ? 2 : i % 2]); }
   for (let i = 0; i < 26; i++) { const a = i / 26 * TAU, r = 62 + R() * 14, h = 7 + R() * 12, c = ['#ffb9a4', '#ffd98f', '#ffc2d4', '#a8ddd6', '#fff1e6'][i % 5]; b.at(Math.cos(a) * r, Math.sin(a) * r, -a - PI / 2, () => { b.add(box(9, h, 8, 0, h / 2, 0), flat(c)); b.add(new THREE.ConeGeometry(6.8, 3.2, 4).rotateY(PI / 4).translate(0, h + 1.6, 0), flat('#d9624a')); for (let u = -1; u < 2; u++) for (let v = 1; v * 2.6 < h - 1; v++) b.add(box(1.1, 1.4, .1, u * 2.6, v * 2.6, 4), flat('#7a4a5e', .3)); }); }
   const lamps = []; for (let i = 0; i < 8; i++) { const a = i / 8 * TAU + PI / 8, x = Math.cos(a) * 13, z = Math.sin(a) * 13; lamps.push([x, z]); b.add(rod(.06, .1, 5.4, x, 2.7, z, 10), flat('#4a0d2a', .4)); b.add(rod(.22, .28, .25, x, .12, z, 14), flat('#4a0d2a', .4)); b.add(ball(.28, x, 5.6, z), warm); BLOCKS.push({ x, z, r: .55 }); }
@@ -134,6 +140,7 @@ function display(b, p, cx, ww, z, q) {
     if (p.id === 'hair') { b.add(rod(.1, .16, .5, x, .85, z), wh); b.add(ball(.24, x, 1.35, z, .9, 1.12, .95), wh); b.add(ball(.29, x, 1.45, z - .06, 1, 1, 1), m); b.add(ball(.26, x, 1.15, z - .14, 1.1, 1.3, .7), m); }
     if (p.id === 'beauty') for (let k = 0; k < 3; k++) { const X = x - .3 + k * .3, h = .3 + k % 2 * .18; b.add(rod(.09, .09, h, X, .62 + h / 2, z), g); b.add(ball(.075, X, .68 + h, z, 1, 1.7, 1), flat(pal[(i + k) % 6], .3)); }
     if (p.id === 'shoes') for (let k = 0; k < 2; k++) { b.add(box(.95, .05, .5, x, 1 + k * .75, z), wh); for (const e of [-.18, .18]) { const s = merge([foot(.006, { top: .55, sole: .006, toe: .02 }), rod(.013, .006, .1, 0, -.115, -.045)]); s.rotateX(.6).scale(2.3, 2.3, 2.3).translate(x + e, 1.4 + k * .75, z); b.add(s, flat(pal[(i + k * 2) % 6], .3)); } }
+    if (ROOFS[p.id]) { const l = MENUS[p.id], f = k => { const o = new Batch(); FOODS[l[(i * 3 + k + (q > 0 ? 2 : 0)) % l.length]].m(o); return o; }; for (let k = 0; k < 2; k++) { b.add(box(1, .05, .5, x, .95 + k * .7, z), wh); for (const [m, gs] of f(k).m) for (const g2 of gs) b.add(g2.scale(3, 3, 3).translate(x, .98 + k * .7, z), m); } }
     if (p.id === 'dash') for (let k = 0; k < 5; k++) b.add(rod(.26, .26, .08, x + (k % 2) * .05, .68 + k * .1, z), g);
     if (p.id === 'beat') { b.add(box(.75, 1.2, .5, x, 1.2, z), flat('#4a0d2a', .5)); b.add(rod(.24, .24, .06, 0, 0, 0, 24).rotateX(PI / 2).translate(x, .98, z + .26), m); b.add(rod(.14, .14, .06, 0, 0, 0, 24).rotateX(PI / 2).translate(x, 1.5, z + .26), m); }
   }

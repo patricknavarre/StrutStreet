@@ -22,18 +22,20 @@ To host it, deploy the folder as a static site.
 |---|---|
 | `index.html` | Page layout and styles, including the on-screen controller |
 | `game.js` | Player, camera, styling studio, runway shows, mini-games, input and saving |
-| `doll.js` | The 3D characters: bodies, faces, makeup, hair, clothes, poses and walking |
+| `doll.js` | The 3D characters: bodies, clothes, accessories, poses and walking |
+| `people.js` | Heads, painted faces and makeup, hands, and every hairstyle, strand by strand |
 | `fx.js` | The finish: glow, soft contact shadows, colour grade, surface patterns, sky and grass |
 | `world.js` | The town, the styling studio and the runway hall |
 | `data.js` | Clothes, prices, colours, themes, shows and judging |
 | `estate.js` | The house, the cars and the pets |
 | `decor.js` | The rooms inside the house, the furniture, wallpaper and floors |
 | `rooms.js` | Decorating contests: the themes, the judging, and packing a house to send to friends |
+| `shops.js` | The walk-in shops and restaurants, their staff, all the food, and the recipes |
 | `net.js` | Rooms and connections for playing with friends |
 | `audio.js` | Soundtrack player and synthesised sound effects |
 | `music/` | The soundtrack, as MP3s |
 
-The scripts are plain globals and load in this order: `doll.js`, `data.js`, `fx.js`, `world.js`, `estate.js`, `decor.js`, `rooms.js`, `audio.js`, `net.js`, `game.js`.
+The scripts are plain globals and load in this order: `doll.js`, `people.js`, `data.js`, `fx.js`, `world.js`, `estate.js`, `decor.js`, `rooms.js`, `shops.js`, `audio.js`, `net.js`, `game.js`.
 
 To change prices, prizes or themes, edit `ITEM`, `SHOWS` and `THEMES` in `data.js`.
 
@@ -68,11 +70,24 @@ The front door opens into a living room, a bedroom, a kitchen and a closet. Pres
 
 Some things do something: the record player chooses the music, the piano plays, the trophy shelf and photo wall fill up with wins, mannequins wear your looks, the tank holds your axolotl, and other pets sleep in pet beds.
 
-Furniture is listed in `DECOR` in `decor.js`, with wallpaper in `WALLS` and floors in `FLOORS`. A house holds up to 120 things (`DECOR_MAX`).
+Furniture is listed in `DECOR` in `decor.js`, with wallpaper in `WALLS` and floors in `FLOORS`. A house holds up to 200 things (`DECOR_MAX`).
+
+Stairs lead up to a loft, a big bedroom, a guest room and a bathroom with a bubble bath. Outside, the pool is for swimming: walk in, use the diving board, or relax on the float.
 
 ### House parties
 
 Press **Party** inside your house. With friends in your room, each gets an invitation; they can look around, sit down, change the record and dance, and only you can move the furniture. Dancing together fills the mood bar and pays everyone. On your own, neighbours come round for two and a half minutes and ask for songs, dances and company. Saying yes earns tips.
+
+## Shops, food and feeling good
+
+Walk into any shop. Staff greet you, customers browse, and racks, shelves, mirrors and mannequins open the matching part of the styling studio.
+
+- **Restaurants**: Sunny Side Diner and Dough Re Mi Pizza. Take a seat and a waiter comes over, the chef cooks, and the food is brought to your table.
+- **Crumbs Bakery** and **Fresh Pick Market** sell treats, ingredients and recipe kits.
+- **Cooking**: stand at the kitchen counter in your house (or use a fridge), pick a recipe and stop the marker in the green three times.
+- **The heart meter** shows food, energy and fun. The bars drift down slowly and nothing bad happens when they are low. Keep them high and shows and games pay 10% extra.
+
+Food is in `FOODS`, recipes in `RECIPES`, menus in `MENUS` and staff in `CREW`, all in `shops.js`.
 
 ## Room Rumble
 
