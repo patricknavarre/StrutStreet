@@ -625,5 +625,8 @@ const POSES = {
   dance: t => { const b = t * 7.6, s = Math.sin(b), c = Math.sin(b * .5); return { armR: [-1.1 + .5 * s, 0, .6 + .5 * c], foreR: [-1.2, 0, 0], armL: [-1.1 - .5 * s, 0, -.6 + .5 * c], foreL: [-1.2, 0, 0], legL: [-.25 - .2 * s, 0, -.12], shinL: [.5 + .3 * s, 0, 0], legR: [-.25 + .2 * s, 0, .12], shinR: [.5 - .3 * s, 0, 0], body: [.04, .25 * c, .08 * s], head: [.08 * s, 0, -.1 * s], sway: .05 * s }; },
   cheer: t => ({ armR: [-.2, 0, 2.6 + .2 * Math.sin(t * 12)], armL: [-.2, 0, -2.6 - .2 * Math.sin(t * 12)], bob: .06 * Math.abs(Math.sin(t * 7)), head: [-.15, 0, 0] }),
   clap: t => ({ armR: [-1.0, 0, .15], foreR: [-.9, 0, -.55 + .3 * Math.sin(t * 16)], armL: [-1.0, 0, -.15], foreL: [-.9, 0, .55 - .3 * Math.sin(t * 16)] }),
-  drive: () => ({ legL: [-1.45, 0, -.08], legR: [-1.45, 0, .08], shinL: [1.0, 0, 0], shinR: [1.0, 0, 0], armL: [-1.05, 0, -.05], armR: [-1.05, 0, .05], foreL: [-.5, 0, .12], foreR: [-.5, 0, -.12], head: [-.04, 0, 0] })
+  drive: () => ({ legL: [-1.45, 0, -.08], legR: [-1.45, 0, .08], shinL: [1.0, 0, 0], shinR: [1.0, 0, 0], armL: [-1.05, 0, -.05], armR: [-1.05, 0, .05], foreL: [-.5, 0, .12], foreR: [-.5, 0, -.12], head: [-.04, 0, 0] }),
+  sit: t => ({ legL: [-1.5, 0, -.07], legR: [-1.5, 0, .07], shinL: [1.45, 0, 0], shinR: [1.45, 0, 0], armL: [-.35, 0, -.1], armR: [-.35, 0, .1], foreL: [-.75, 0, .25], foreR: [-.75, 0, -.25], head: [0, .25 * Math.sin(t * .6), 0] }),
+  lie: () => ({ armL: [0, 0, -.45], armR: [0, 0, .45], foreL: [-.2, 0, .5], foreR: [-.2, 0, -.5], legL: [0, 0, -.06], legR: [0, 0, .06], head: [.06, 0, 0] }),
+  keys: t => ({ legL: [-1.5, 0, -.07], legR: [-1.5, 0, .07], shinL: [1.45, 0, 0], shinR: [1.45, 0, 0], armL: [-.75, 0, -.12], armR: [-.75, 0, .12], foreL: [-.7 + .12 * Math.sin(t * 9), 0, .1], foreR: [-.7 + .12 * Math.cos(t * 7), 0, -.1], head: [.12, .1 * Math.sin(t * 1.3), .06 * Math.sin(t * 2)] })
 };

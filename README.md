@@ -26,11 +26,12 @@ To host it, deploy the folder as a static site.
 | `world.js` | The town, the styling studio and the runway hall |
 | `data.js` | Clothes, prices, colours, themes, shows and judging |
 | `estate.js` | The house, the cars and the pets |
+| `decor.js` | The rooms inside the house, the furniture, wallpaper and floors |
 | `net.js` | Rooms and connections for playing with friends |
 | `audio.js` | Soundtrack player and synthesised sound effects |
 | `music/` | The soundtrack, as MP3s |
 
-The scripts are plain globals and load in this order: `doll.js`, `data.js`, `world.js`, `estate.js`, `audio.js`, `net.js`, `game.js`.
+The scripts are plain globals and load in this order: `doll.js`, `data.js`, `world.js`, `estate.js`, `decor.js`, `audio.js`, `net.js`, `game.js`.
 
 To change prices, prizes or themes, edit `ITEM`, `SHOWS` and `THEMES` in `data.js`.
 
@@ -53,6 +54,19 @@ The arch on the east side of the square leads to a house that costs $20,000. Any
 - a yard for up to five pets, which can be named and recoloured. One can come along into town, where friends see it too. The axolotl lives in the pond and travels in a water bubble
 
 Prices are at the top of `estate.js`, in `HOUSE_PRICE`, `CARS` and `PETS`. Cars sell back for half.
+
+### Inside the house
+
+The front door opens into a living room, a bedroom, a kitchen and a closet. Press **Decorate** (B on a keyboard, △ on a controller) to see the whole floor from above.
+
+- Drag furniture from the drawer into the room, or click it and press Buy. The patch under it is green where it fits and red where it doesn't.
+- Click something in the room to move, turn, recolour, put away or sell it for half. Things put away cost nothing to place again.
+- Rugs go under furniture, pictures hang on walls, and small things stand on tables and move with them.
+- R turns, Z undoes, and dragging an empty spot turns the view. On a controller, L1 and R1 turn, ✕ places, ○ cancels, and △ reaches into the room.
+
+Some things do something: the record player chooses the music, the piano plays, the trophy shelf and photo wall fill up with wins, mannequins wear your looks, the tank holds your axolotl, and other pets sleep in pet beds.
+
+Furniture is listed in `DECOR` in `decor.js`, with wallpaper in `WALLS` and floors in `FLOORS`. A house holds up to 120 things (`DECOR_MAX`).
 
 | Driving | Keyboard | PS5 or on-screen controller |
 |---|---|---|

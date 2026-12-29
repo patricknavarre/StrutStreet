@@ -18,19 +18,22 @@ const Snd = {
     this.horns = SPEAKERS.map(([x, y, z]) => { const p = c.createPanner(); p.panningModel = 'equalpower'; p.distanceModel = 'inverse'; p.refDistance = 4; p.rolloffFactor = 1.4; if (p.positionX) { p.positionX.value = x; p.positionY.value = y; p.positionZ.value = z; } else p.setPosition(x, y, z); lp.connect(p); p.connect(this.out); return p; });
     const n = Math.floor(c.sampleRate * 1.1), ir = c.createBuffer(2, n, c.sampleRate); for (let k = 0; k < 2; k++) { const d = ir.getChannelData(k); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n) ** 4; }
     const v = c.createConvolver(), w = c.createGain(); v.buffer = ir; w.gain.value = .16; lp.connect(v); v.connect(w); w.connect(this.out);
+    this.hi = c.createGain(); this.hi.gain.value = 0; const q = this.hiP = c.createPanner(); q.panningModel = 'equalpower'; q.distanceModel = 'inverse'; q.refDistance = 2.5; q.rolloffFactor = .8; this.deck.connect(this.hi); this.hi.connect(q); q.connect(this.out);
     this.scope = c.createAnalyser(); this.scope.fftSize = 512; this.scope.smoothingTimeConstant = .5; this.deck.connect(this.scope); this.bins = new Uint8Array(this.scope.frequencyBinCount);
   },
   // how the town plays: 'speakers' (from the lampposts), 'all' (the same everywhere) or 'off'
   place: 'speakers',
   route() {
-    if (!this.el) return; const t = this.ctx.currentTime, out = this.kind === 'town' || this.kind === 'dash', pa = out && this.place === 'speakers';
-    this.deck.gain.setTargetAtTime(this.kind === 'show' || pa ? 1 : .6, t, this.kind === 'show' ? .02 : .3);
-    this.pa.gain.setTargetAtTime(pa ? .65 : 0, t, .15); this.near.gain.setTargetAtTime(pa || out && this.place === 'off' ? 0 : 1, t, this.kind === 'show' ? .02 : .15);
+    if (!this.el) return; const t = this.ctx.currentTime, out = this.kind === 'town' || this.kind === 'dash', hifi = this.kind === 'inside' && this.hifi, pa = out && this.place === 'speakers';
+    this.deck.gain.setTargetAtTime((this.kind === 'show' || pa ? 1 : hifi ? .95 : .6) * (this.duck ? .12 : 1), t, this.kind === 'show' ? .02 : .3);
+    this.pa.gain.setTargetAtTime(pa ? .65 : 0, t, .15); this.hi.gain.setTargetAtTime(hifi ? .8 : 0, t, .15); this.near.gain.setTargetAtTime(hifi || pa || out && this.place === 'off' ? 0 : 1, t, this.kind === 'show' ? .02 : .15);
   },
   ear(x, y, z, fx, fz) { // you hear from where your character stands, facing the way the camera looks
     if (!this.pa) return; const l = this.ctx.listener, t = this.ctx.currentTime, m = Math.hypot(fx, fz) || 1; fx /= m; fz /= m;
     if (l.positionX) { const s = (p, v) => p.setTargetAtTime(v, t, .04); s(l.positionX, x); s(l.positionY, y); s(l.positionZ, z); s(l.forwardX, fx); s(l.forwardZ, fz); l.forwardY.value = 0; } else { l.setPosition(x, y, z); l.setOrientation(fx, 0, fz, 0, 1, 0); }
   },
+  // the record player at home plays from where it stands
+  hifiAt(x, z) { this.hifi = x !== undefined; if (this.hiP && this.hifi) { const p = this.hiP; if (p.positionX) { p.positionX.value = x; p.positionY.value = .9; p.positionZ.value = z; } else p.setPosition(x, .9, z); } this.route(); },
   thump() { if (!this.scope || this.el.paused || this.place !== 'speakers') return 0; this.scope.getByteFrequencyData(this.bins); return Math.max(0, (this.bins[0] + this.bins[1]) / 510 - .55) / .45; },
   async song(i) { // load a track whole, then play it from the start
     i = this.cur = i % TRACKS.length; const my = ++this.tok; this.ready = false;

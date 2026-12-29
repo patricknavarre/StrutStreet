@@ -6,14 +6,18 @@ const cash = n => '$' + Math.round(n).toLocaleString('en-US');
 
 /* ---------- save game: this browser first, then the player's private cloud save ---------- */
 const KEY = 'strut-street-v1';
-const fresh = () => ({ at: 0, name: 'You', money: 400, fame: 0, owned: [], look: freshLook(), saves: [null, null, null], shows: 0, wins: 0, best: {}, sound: true, relaxed: false, song: -1, place: 'speakers', met: false, home: { own: false, cars: [null, null, null], pets: [], pal: -1 } });
+const fresh = () => ({ at: 0, name: 'You', money: 400, fame: 0, owned: [], look: freshLook(), saves: [null, null, null], shows: 0, wins: 0, best: {}, sound: true, relaxed: false, song: -1, place: 'speakers', met: false, snaps: [], home: { own: false, cars: [null, null, null], pets: [], pal: -1, items: [], fin: {}, fown: [], rec: -1, gift: false } });
 let S = fresh(), cloud = null, cloudReady = false, saveT = 0, writing = false, dirty = false;
 const cleanHome = h => { // only cars and pets that exist
-  const has = (a, k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(a, k), hex = (v, d) => /^#[0-9a-f]{6}$/i.test(v) ? v : d, o = { own: false, cars: [null, null, null], pets: [], pal: -1 }; if (!h || typeof h !== 'object') return o;
+  const has = (a, k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(a, k), hex = (v, d) => /^#[0-9a-f]{6}$/i.test(v) ? v : d, o = { own: false, cars: [null, null, null], pets: [], pal: -1, items: [], fin: {}, fown: [], rec: -1, gift: false }; if (!h || typeof h !== 'object') return o;
   o.own = !!h.own; if (Array.isArray(h.cars)) o.cars = o.cars.map((_, i) => h.cars[i] && has(CARS, h.cars[i].k) ? { k: h.cars[i].k, c: hex(h.cars[i].c, CARS[h.cars[i].k].c) } : null);
-  if (Array.isArray(h.pets)) o.pets = h.pets.filter(p => p && has(PETS, p.k)).slice(0, PEN_MAX).map(p => ({ k: p.k, c: hex(p.c, PETS[p.k].c), n: String(p.n || PETS[p.k].n).slice(0, 14) })); o.pal = o.pets[h.pal] ? h.pal | 0 : -1; return o;
+  if (Array.isArray(h.pets)) o.pets = h.pets.filter(p => p && has(PETS, p.k)).slice(0, PEN_MAX).map(p => ({ k: p.k, c: hex(p.c, PETS[p.k].c), n: String(p.n || PETS[p.k].n).slice(0, 14) })); o.pal = o.pets[h.pal] ? h.pal | 0 : -1;
+  const num = (v, a, b) => Number.isFinite(+v) ? clamp(+v, a, b) : 0;
+  if (Array.isArray(h.items)) o.items = h.items.filter(q => q && has(DECOR, q.k)).slice(0, DECOR_MAX).map((q, i) => { const t = { i, k: q.k, p: q.p ? 1 : 0, x: num(q.x, -9, 9), z: num(q.z, -6.5, 6.5), y: num(q.y, 0, 3.2), r: num(q.r, -50, 50), s: num(q.s, 0, 3) | 0, c: hex(q.c, DECOR[q.k].c) }; if (q.l) t.l = cleanLook(q.l); return t; });
+  if (h.fin && typeof h.fin === 'object') for (const k in ROOMS) { const f = h.fin[k]; if (f) o.fin[k] = { w: has(WALLS, f.w) ? f.w : 'cream', f: has(FLOORS, f.f) ? f.f : 'oak' }; }
+  if (Array.isArray(h.fown)) o.fown = h.fown.filter(f => typeof f === 'string' && (has(WALLS, f.slice(2)) || has(FLOORS, f.slice(2)))); o.rec = TRACKS[h.rec] ? h.rec | 0 : -1; o.gift = !!h.gift; return o;
 };
-const valid = o => { if (!o || typeof o !== 'object' || !o.look) return null; const n = Object.assign(fresh(), o), fix = L => { const f = freshLook(), q = Object.assign(f, L, { mk: Object.assign(f.mk, L.mk) }); for (const s of CLOTHES.concat(ACCS)) if (q[s] && !ITEM[q[s].id]) q[s] = null; if (!HAIR[q.hair]) q.hair = 'straight'; if (!q.dress && !q.top) q.top = wear('tee'); if (!q.dress && !q.bottom) q.bottom = wear('jeans'); return q; }; n.look = fix(n.look); n.saves = [0, 1, 2].map(i => n.saves && n.saves[i] ? fix(n.saves[i]) : null); n.money = Math.max(0, +n.money || 0); n.fame = Math.max(0, +n.fame || 0); n.song = TRACKS[n.song] ? n.song : -1; if (!['speakers', 'all', 'off'].includes(n.place)) n.place = 'speakers'; n.name = String(n.name).slice(0, 16); n.home = cleanHome(n.home); return n; };
+const valid = o => { if (!o || typeof o !== 'object' || !o.look) return null; const n = Object.assign(fresh(), o), fix = L => { const f = freshLook(), q = Object.assign(f, L, { mk: Object.assign(f.mk, L.mk) }); for (const s of CLOTHES.concat(ACCS)) if (q[s] && !ITEM[q[s].id]) q[s] = null; if (!HAIR[q.hair]) q.hair = 'straight'; if (!q.dress && !q.top) q.top = wear('tee'); if (!q.dress && !q.bottom) q.bottom = wear('jeans'); return q; }; n.look = fix(n.look); n.saves = [0, 1, 2].map(i => n.saves && n.saves[i] ? fix(n.saves[i]) : null); n.money = Math.max(0, +n.money || 0); n.fame = Math.max(0, +n.fame || 0); n.song = TRACKS[n.song] ? n.song : -1; if (!['speakers', 'all', 'off'].includes(n.place)) n.place = 'speakers'; n.name = String(n.name).slice(0, 16); n.home = cleanHome(n.home); n.snaps = (Array.isArray(n.snaps) ? n.snaps : []).slice(0, 6).filter(q => q && q.l).map(q => ({ l: cleanLook(q.l), th: String(q.th).slice(0, 24) })); return n; };
 try { S = valid(JSON.parse(localStorage.getItem(KEY))) || S; } catch (e) { }
 { const m = /[#&]save=([^&]+)/.exec(location.hash); if (m) { if (!S.at) try { const o = valid(JSON.parse(decodeURIComponent(escape(atob(m[1]))))); if (o) S = o; } catch (e) { } try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { } } }
 function save() { S.at = Date.now(); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { } dirty = true; clearTimeout(saveT); saveT = setTimeout(push, 1500); }
@@ -37,7 +41,7 @@ const go = s => { scene = s; s.add(me.root); };
 function hud() { $('money').textContent = Math.round(S.money).toLocaleString('en-US'); $('fame').textContent = S.fame; $('bSnd').textContent = W < 480 ? (S.sound ? 'Mute' : 'Unmute') : S.sound ? 'Sound on' : 'Sound off'; }
 function pay(n, quiet) { if (!S.home.own && S.money < HOUSE_PRICE && S.money + n >= HOUSE_PRICE) setTimeout(() => toast('You can buy the house!'), 1600); S.money += n; hud(); if (!quiet) Snd.fx('buy'); save(); }
 let toastT; function toast(t) { const e = $('toast'); e.classList.remove('on'); void e.offsetWidth; e.textContent = t; e.classList.add('on'); }
-function show(...ids) { for (const i of ['near', 'emotes', 'studio', 'poses', 'ring', 'rate', 'lanes', 'bar', 'bub', 'modal']) $(i).hidden = !ids.includes(i); }
+function show(...ids) { for (const i of ['near', 'emotes', 'studio', 'dbar', 'bDec', 'poses', 'ring', 'rate', 'lanes', 'bar', 'bub', 'modal']) $(i).hidden = !ids.includes(i); }
 function bar(big, small) { $('bar').hidden = false; $('bar').innerHTML = `<b>${esc(big)}</b>${esc(small || '')}`; }
 const fade = f => new Promise(r => { $('fade').classList.add('on'); setTimeout(() => { f(); r(); setTimeout(() => $('fade').classList.remove('on'), 90); }, 340); });
 function modal(html, wide) { $('modal').hidden = false; $('card').className = wide ? 'wide' : ''; $('card').innerHTML = html; $('card').scrollTop = 0; const b = $('card').querySelector('button.go') || $('card').querySelector('button'); if (b && !touch) b.focus(); }
@@ -59,7 +63,7 @@ const play = p => p.catch(e => { if (e !== 'stop') { console.error(e); toTown();
 /* ---------- walking around town ---------- */
 const keys = {}, P = { x: 0, z: 9, a: PI, vy: 0, y: 0 }, orbit = { a: 0, p: .24, d: 5.4 }; const pad = { on: false, x: 0, y: 0, run: false, look: 0 };
 let solid = BLOCKS, yard = null; // what is solid here, and the edges of a square world
-const roam = () => mode === 'town' || mode === 'dash' || mode === 'home';
+const roam = () => mode === 'town' || mode === 'dash' || mode === 'home' || mode === 'inside';
 function collide(o, r = .3) {
   for (const b of solid) {
     const dx = o.x - b.x, dz = o.z - b.z;
@@ -88,13 +92,13 @@ function walk(dt) {
   if (me.air) { P.y += P.vy * dt; P.vy -= 14 * dt; if (P.y <= 0) { P.y = 0; me.air = false; } }
   me.root.position.set(P.x, P.y, P.z); me.root.rotation.y = P.a + (me.pose === 'twirl' ? me.poseT * 7 : 0); me.update(dt, v);
   if (scene === town) crowd(dt); followCam(dt);
-  const u = scene.userData.sun; u.target.position.set(P.x, 0, P.z); u.position.set(P.x + 13, 24, P.z + 15);
+  const u = scene.userData.sun; if (!u) return; u.target.position.set(P.x, 0, P.z); u.position.set(P.x + 13, 24, P.z + 15);
 }
 function followCam(dt) {
   const hy = 1.45 + P.y * .5, cx = Math.sin(orbit.a) * Math.cos(orbit.p), cz = Math.cos(orbit.a) * Math.cos(orbit.p); let d = orbit.d;
   for (let q = .8; q < orbit.d; q += .3) if (inBlock(P.x + cx * q, P.z + cz * q)) { d = Math.max(1.4, q - .3); break; }
   followCam.d = d < followCam.d ? d : lerp(followCam.d, d, 1 - Math.exp(-dt * 4));
-  cam.position.set(P.x + cx * followCam.d, hy + Math.sin(orbit.p) * followCam.d, P.z + cz * followCam.d); cam.lookAt(P.x, hy, P.z);
+  cam.position.set(P.x + cx * followCam.d, Math.min(mode === 'inside' ? 2.95 : 99, hy + Math.sin(orbit.p) * followCam.d), P.z + cz * followCam.d); cam.lookAt(P.x, hy, P.z);
 }
 followCam.d = 5.4;
 const LINES = ['Love your shoes. Truly.', 'The Runway Hall is up the red carpet.', 'Sequins count double in my heart.', 'Judges adore it when colours match the theme.', 'I spent it all on hats. No regrets.', 'Coin Dash is great for quick cash.', 'Finish your makeup before a show. Trust me.', 'Mix up your poses on the runway!', 'That hair? Iconic.', 'Two or three colours. That is the secret.', 'Extras push your score up. Try earrings.', 'I practise my strut at the Beat Booth.'];
@@ -113,7 +117,7 @@ function crowd(dt) {
   if (nearN && mode === 'town' && $('modal').hidden) { const v = V(nearN.x, 2.15, nearN.z).project(cam); $('bub').hidden = v.z > 1; $('bub').textContent = nearN.line; $('bub').style.left = clamp((v.x + 1) / 2 * W, 8, W - 240) + 'px'; $('bub').style.top = clamp((1 - v.y) / 2 * H - 40, 70, H - 160) + 'px'; } else $('bub').hidden = true;
 }
 function nearby() {
-  nearP = null; if (mode === 'home') nearP = homeSpot(); else for (const p of PLACES) if (Math.hypot(P.x - p.dx, P.z - p.dz) < (p.gate ? 1.9 : 2.3)) nearP = p;
+  nearP = null; if (mode === 'home') nearP = homeSpot(); else if (mode === 'inside') nearP = insideSpot(); else for (const p of PLACES) if (Math.hypot(P.x - p.dx, P.z - p.dz) < (p.gate ? 1.9 : 2.3)) nearP = p;
   $('near').hidden = !nearP || !$('modal').hidden; if (nearP && $('near').dataset.p !== nearP.id + nearP.act) { $('near').dataset.p = nearP.id + nearP.act; $('near').innerHTML = (pad.on || touch ? '<kbd>✕</kbd>' : '<kbd>E</kbd>') + nearP.act; }
 }
 function enter(p) {
@@ -121,8 +125,8 @@ function enter(p) {
   if (p.tab) fade(() => openStudio(p.tab)); else if (p.id === 'hall') hallMenu(); else gameMenu(p.id);
 }
 function toTown() {
-  if (FS) { Net.send({ k: 'out' }); if (Net.host) Net.send({ k: 'stop' }); FS = null; } if (Snd.pin && Snd.cur !== S.song) Snd.song(S.song);
-  cancel(); for (const d of extras) d.dispose(); extras = []; clearCoins(); act = null; walkCam = null; press = () => { }; me.root.visible = true; $('poses').style.gridTemplateColumns = ''; mode = 'town'; solid = BLOCKS; yard = null; car = null; Snd.engine(false); ownSync(); if (P.home) { P.home = false; const q = PLACES[PLACES.length - 1]; P.x = q.dx; P.z = q.dz; P.a = Math.atan2(-q.x, -q.z); orbit.a = P.a + PI; } buddySync(); grab(); go(town); me.pose = null; me.apply(S.look); $('bar').style.left = ''; shift(0, 0); cam.fov = 42; cam.updateProjectionMatrix();
+  if (FS) { Net.send({ k: 'out' }); if (Net.host) Net.send({ k: 'stop' }); FS = null; } decOff(); if (Snd.pin && Snd.cur !== S.song) Snd.song(S.song);
+  cancel(); for (const d of extras) d.dispose(); extras = []; clearCoins(); act = null; walkCam = null; press = () => { }; me.root.visible = true; $('poses').style.gridTemplateColumns = ''; mode = 'town'; solid = BLOCKS; yard = null; car = null; Snd.engine(false); ownSync(); if (P.home) { P.home = false; const q = PLACES[PLACES.length - 1]; P.x = q.dx; P.z = q.dz; P.a = Math.atan2(-q.x, -q.z); orbit.a = P.a + PI; } grab(); go(town); buddySync(); me.pose = null; me.apply(S.look); $('bar').style.left = ''; shift(0, 0); cam.fov = 42; cam.updateProjectionMatrix();
   show('emotes'); Snd.music('town'); hud(); setHud(true);
 }
 const setHud = v => { for (const i of ['bMap', 'bMenu', 'bFriends']) $(i).hidden = !v; };
@@ -162,6 +166,7 @@ let tab = 'top', draft = null, undo = [], spin = 0, onDone = null, brief = null,
 const has = id => !ITEM[id].price || S.owned.includes(id);
 const unowned = L => [L.hair].concat(CLOTHES.concat(ACCS).filter(s => L[s] && !((s === 'top' || s === 'bottom') && L.dress)).map(s => L[s].id)).filter(id => !has(id));
 function openStudio(t, o = {}) {
+  decOff();
   mode = 'studio'; go(studio); draft = copy(S.look); undo = []; tab = t; spin = o.spin || .25; onDone = o.done || (() => fade(toTown)); brief = o.theme || null; clockEnd = o.secs ? time + o.secs : 0;
   me.root.position.set(0, 0, 0); me.apply(draft); me.pose = null; me.air = false; P.y = 0; show('studio'); setHud(false); cam.fov = 34; view = FOCUS[t].slice(); if (Snd.kind !== 'studio') Snd.music('studio'); panel(true);
 }
@@ -184,8 +189,9 @@ function panel(top) {
   queue = []; document.querySelectorAll('#opts canvas').forEach(c => { const t = c.dataset.t; if (cache[t]) c.getContext('2d').drawImage(cache[t], 0, 0); else queue.push(c); });
   const a = $('tabs').querySelector('[aria-pressed=true]'); if (a && top) a.scrollIntoView({ block: 'nearest', inline: 'center' });
 }
-$('tabs').onclick = e => { const b = e.target.closest('button'); if (b) { tab = b.dataset.tab; Snd.fx('tap'); panel(true); } };
+$('tabs').onclick = e => { const b = e.target.closest('button'); if (b && mode === 'decor') { dec.tab = b.dataset.tab; Snd.fx('tap'); return dpanel(true); } if (b) { tab = b.dataset.tab; Snd.fx('tap'); panel(true); } };
 $('opts').onclick = e => {
+  if (mode === 'decor') return dclick(e);
   const b = e.target.closest('button'); if (!b) return; const { a, v } = b.dataset, [k, s] = a.split(':');
   if (a === 'wear') { const i = ITEM[v]; change(L => { if (i.slot === 'hair') L.hair = v; else { L[i.slot] = L[i.slot] && L[i.slot].id === v && ACCS.includes(i.slot) ? null : wear(v); if (i.slot === 'top' || i.slot === 'bottom') L.dress = null; } }); }
   else if (a === 'off') change(L => { L[v] = null; });
@@ -196,6 +202,7 @@ $('opts').onclick = e => {
 const strip = L => { for (const id of unowned(L)) { const s = ITEM[id].slot; if (s === 'hair') L.hair = has(S.look.hair) ? S.look.hair : 'straight'; else if (s === 'dress') { L.dress = null; } else if (ACCS.includes(s)) L[s] = null; else L[s] = copy(S.look[s] && has(S.look[s].id) ? S.look[s] : wear({ top: 'tee', bottom: 'jeans', shoes: 'sneaker' }[s])); } for (const [s, d] of [['top', 'tee'], ['bottom', 'jeans']]) if (!L.dress && (!L[s] || !has(L[s].id))) L[s] = wear(d); return L; };
 function finish() { strip(draft); S.look = copy(draft); save(); clockEnd = 0; onDone(); }
 $('foot').onclick = e => {
+  if (mode === 'decor') return dclick(e);
   const b = e.target.closest('button'); if (!b) return; const f = b.dataset.f;
   if (f === 'undo' && undo.length) { draft = undo.pop(); me.apply(draft); Snd.fx('tap'); panel(); }
   if (f === 'reset') change(L => { for (const k in L) delete L[k]; Object.assign(L, copy(S.look)); });
@@ -267,7 +274,7 @@ async function runway(s, tier, th) {
 }
 // The podium, the prizes and what the judges thought. table is sorted, best first
 async function finale(table, prizes, mult, th, mq, mr, again) {
-  const pos = table.findIndex(t => t.me), prize = prizes[pos], fame = Math.round([6, 4, 2, 1][pos] * mult); S.shows++; if (!pos) S.wins++; S.fame += fame; pay(prize, true);
+  const pos = table.findIndex(t => t.me), prize = prizes[pos], fame = Math.round([6, 4, 2, 1][pos] * mult); S.shows++; if (!pos) { S.wins++; S.snaps = [{ l: copy(S.look), th: th.n }, ...S.snaps].slice(0, 6); } S.fame += fame; pay(prize, true);
   walkCam = 'podium'; stage.userData.podium.visible = true; $('bar').hidden = true; stage.userData.hype = 1; [[0, .75], [-1.5, .5], [1.5, .28]].forEach(([x, y], i) => { const t = table[i]; t.d.root.visible = true; t.d.root.position.set(x, y, -10.6); t.d.root.rotation.y = -x * .12; t.d.pose = null; t.d.play(i ? 'clap' : 'cheer', 60); }); const l = table[3]; l.d.root.visible = true; l.d.root.position.set(3, 0, -10.2); l.d.root.rotation.y = -.4; l.d.pose = null; l.d.play('clap', 60);
   stage.userData.screen(table[0].n + ' wins!', th.n, ['#e3372e', '#ffc93d', '#fff']); confetti(); Snd.fx('cheer'); Snd.fx(pos ? 'good' : 'win'); await wait(3.4);
   const say = (v, a) => a[v > .75 ? 0 : v > .42 ? 1 : 2], J = [['Style', mq.style, ['You read the brief perfectly.', 'I see the idea. Push it further.', `Look for ${th.hint.toLowerCase()}.`]], ['Theme colours', mq.colour, ['The palette is spot on.', 'Close. Bring in more of the theme colours.', 'These colours belong to another show.']], ['Makeup', mq.beauty, ['That face tells the same story.', 'Pretty! Tie it closer to the theme.', 'Pick makeup that suits the theme.']], ['Extras', mq.detail, ['Every detail belongs.', 'One more piece on theme would help.', 'Add a hat, bag or jewellery that fits the theme.']], ['Runway', mr, ['Pure star power.', 'Good walk. Sharpen the timing.', 'Pose right as the rings meet.']]];
@@ -341,7 +348,7 @@ addEventListener('keydown', e => {
   if (e.target.id === 'nm' && (e.key === 'Enter' || e.key === 'Escape')) { const x = $('card').querySelector('[data-x]'); if (x) { e.preventDefault(); x.click(); } return; }
   if (!$('modal').hidden && e.target.matches && e.target.matches('input')) return; const code = keyOf(e); if (/^(Arrow|Space)/.test(code) && mode !== 'title' && $('modal').hidden && !e.target.closest('#studio')) e.preventDefault(); if (e.repeat && keys[code]) return; keys[code] = true;
   if (e.code === 'Escape' && !$('modal').hidden && $('card').querySelector('[data-x]')) $('modal').hidden = true;
-  if (!$('modal').hidden) return; if (mode === 'drive') { if (e.code === 'KeyE') getOut(); if (e.code === 'Space') Snd.fx('horn'); } if (mode === 'town' || mode === 'home') { if (e.code === 'KeyE') enter(nearP); const n = +e.key; if (n >= 1 && n <= 6) emote($('emotes').children[n - 1].dataset.e); }
+  if (!$('modal').hidden) return; if (mode === 'drive') { if (e.code === 'KeyE') getOut(); if (e.code === 'Space') Snd.fx('horn'); } if (mode === 'decor') return dkey(e, code); if (mode === 'inside' && e.code === 'KeyB') return decorate(); if (mode === 'town' || mode === 'home' || mode === 'inside') { if (e.code === 'KeyE') enter(nearP); const n = +e.key; if (n >= 1 && n <= 6) emote($('emotes').children[n - 1].dataset.e); }
   if (mode === 'show' && +e.key >= 1 && +e.key <= 6) tryPose(e.key - 1); if (mode === 'beat') { const l = { ArrowLeft: 0, ArrowDown: 1, ArrowUp: 2, ArrowRight: 3, KeyD: 0, KeyF: 1, KeyJ: 2, KeyK: 3 }[code]; if (l !== undefined) press(l); }
 });
 addEventListener('keyup', e => { keys[keyOf(e)] = false; }); addEventListener('blur', () => { for (const k in keys) keys[k] = false; vpClear(); });
@@ -350,7 +357,7 @@ cv.addEventListener('pointerdown', e => { Snd.start(); grab(); ptr.set(e.pointer
 cv.addEventListener('pointermove', e => { const p = ptr.get(e.pointerId); if (!p) return; const dx = e.clientX - p[0], dy = e.clientY - p[1]; p[0] = e.clientX; p[1] = e.clientY; if (ptr.size === 2) { const [a, b] = [...ptr.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) wheel(pinch / d); pinch = d; return; } if (roam()) { orbit.a -= dx * .006; orbit.p = clamp(orbit.p + dy * .004, .02, 1.1); } else spin += dx * .01; });
 addEventListener('pointerdown', () => { usePad(false); if (mode !== 'title' && !paused()) Snd.start(); }, true); addEventListener('keydown', () => { usePad(false); if (mode !== 'title' && !paused()) Snd.start(); }, true);
 const lift = e => { ptr.delete(e.pointerId); pinch = 0; if (!ptr.size) drag = null; }; cv.addEventListener('pointerup', lift); cv.addEventListener('pointercancel', lift);
-const wheel = k => { if (roam() || mode === 'drive') orbit.d = clamp(orbit.d * k, 2.2, 10); else zoom = clamp(zoom * k, .55, 1.6); }; cv.addEventListener('wheel', e => { e.preventDefault(); wheel(1 + e.deltaY * .001); }, { passive: false });
+const wheel = k => { if (mode === 'decor') dec.d = clamp(dec.d * k, .35, 1.25); else if (roam() || mode === 'drive') orbit.d = clamp(orbit.d * k, 2.2, 10); else zoom = clamp(zoom * k, .55, 1.6); }; cv.addEventListener('wheel', e => { e.preventDefault(); wheel(1 + e.deltaY * .001); }, { passive: false });
 $('near').onclick = () => enter(nearP);
 
 /* ---------- friends: a shared town, and shows you walk together ---------- */
@@ -451,7 +458,7 @@ async function friendShow(F) {
 // Every frame: say where you are ten times a second, and glide everyone else along
 function netFrame(dt) {
   if (!Net.on) return; const intown = mode === 'town' || mode === 'dash';
-  if (Net.ready && !FS && !(intown || mode === 'studio' || mode === 'home' || mode === 'drive')) ready(false);
+  if (Net.ready && !FS && !(intown || mode === 'studio' || mode === 'home' || mode === 'drive' || mode === 'inside' || mode === 'decor')) ready(false);
   if ((sent.t += dt) > .1) { sent.t = 0; const m = { k: 'p', i: intown ? 1 : 0, x: +P.x.toFixed(2), z: +P.z.toFixed(2), y: +P.y.toFixed(2), a: +(P.a % TAU).toFixed(2), v: +(me.speed || 0).toFixed(1), ...(S.home.pets[S.home.pal] ? { t: S.home.pets[S.home.pal].k, tc: S.home.pets[S.home.pal].c } : {}) }, s = JSON.stringify(m); if (s !== sent.s || (sent.n = (sent.n || 0) + 1) > 20) { sent.s = s; sent.n = 0; Net.send(m); } const l = JSON.stringify(S.look) + S.name; if (l !== sent.l) { sent.l = l; Net.send({ k: 'l', look: S.look }); Net.send({ k: 'n', n: Net.hello().n }); } }
   for (const [id, p] of pals) {
     const vis = p.in && scene === town; p.doll.root.visible = vis; if (p.pet) p.pet.root.visible = vis; if (!vis) { p.tag.hidden = true; continue; }
@@ -467,7 +474,7 @@ let home = null, car = null; const live = { cars: [], pets: [], pal: null, key: 
 const ownSync = () => { OWN_HOME = S.home.own; if (home) home.userData.sale.visible = !S.home.own; };
 const fund = () => { const k = clamp(S.money / HOUSE_PRICE); return `<p style="margin:14px 0 0"><b>House fund</b> ${cash(Math.min(S.money, HOUSE_PRICE))} of ${cash(HOUSE_PRICE)}</p><div class="fund"><i style="width:${k * 100}%"></i></div>`; };
 function goHome(x = -6, z = 22, a = PI) {
-  cancel(); if (!home) { home = buildHome(); home.environment = boot.env; } for (const d of extras) d.dispose(); extras = []; act = null; mode = 'home'; solid = HBLOCKS; yard = [47.5, 41.5]; car = null; Snd.engine(false); Object.assign(P, { x, z, a, y: 0, vy: 0, home: true }); me.air = false; me.root.visible = true; me.root.scale.setScalar(1); orbit.a = a + PI; orbit.p = .2;
+  decOff(); cancel(); if (!home) { home = buildHome(); home.environment = boot.env; } for (const d of extras) d.dispose(); extras = []; act = null; mode = 'home'; solid = HBLOCKS; yard = [47.5, 41.5]; car = null; Snd.engine(false); Object.assign(P, { x, z, a, y: 0, vy: 0, home: true }); me.air = false; me.root.visible = true; me.root.scale.setScalar(1); orbit.a = a + PI; orbit.p = .2;
   grab(); go(home); me.pose = null; me.apply(S.look); shift(0, 0); cam.fov = 46; cam.updateProjectionMatrix(); $('bar').style.left = ''; show('emotes'); Snd.music('home'); hud(); setHud(true); live.key = ''; ownSync(); homeSync(); buddySync();
 }
 // put the owned cars in their bays and the pets in the yard
@@ -480,7 +487,7 @@ function homeSync() {
 const park = (m, i) => { m.root.position.set(BAYS[i], 0, 5.1 - m.s.L / 2); m.root.rotation.y = 0; m.body.rotation.set(0, 0, 0); m.wheels.forEach(w => w.st.rotation.y = 0); };
 function parked() { while (HBLOCKS.length && HBLOCKS[HBLOCKS.length - 1].car) HBLOCKS.pop(); live.cars.forEach((m, i) => { if (m && !(car && car.i === i)) HBLOCKS.push({ x: BAYS[i], z: m.root.position.z, c: 1, s: 0, hw: m.s.W / 2 + .1, hd: m.s.L / 2 + .1, car: 1, low: 1 }); }); }
 // the pet who comes along follows you at home and in town
-function buddySync() { const p = S.home.pets[S.home.pal], key = p ? p.k + p.c : ''; if (live.palKey !== key) { if (live.pal) live.pal.dispose(); live.palKey = key; live.pal = p ? makePet(p.k, p.c) : null; if (live.pal && live.pal.bubble) live.pal.bubble.visible = true; } if (live.pal) { (mode === 'home' ? home : town).add(live.pal.root); live.pal.root.position.set(P.x - Math.sin(P.a) * 1.4, 0, P.z - Math.cos(P.a) * 1.4); } }
+function buddySync() { const p = S.home.pets[S.home.pal], key = p ? p.k + p.c : ''; if (live.palKey !== key) { if (live.pal) live.pal.dispose(); live.palKey = key; live.pal = p ? makePet(p.k, p.c) : null; if (live.pal && live.pal.bubble) live.pal.bubble.visible = true; } if (live.pal) { scene.add(live.pal.root); live.pal.root.position.set(P.x - Math.sin(P.a) * 1.4, 0, P.z - Math.cos(P.a) * 1.4); } }
 function palPet(q, k, c) { const ok = typeof k === 'string' && Object.prototype.hasOwnProperty.call(PETS, k), key = ok ? k + c : ''; if (q.petKey === key) return; if (q.pet) q.pet.dispose(); q.petKey = key; q.pet = ok ? makePet(k, /^#[0-9a-f]{6}$/i.test(c) ? c : null) : null; if (q.pet) { if (q.pet.bubble) q.pet.bubble.visible = true; town.add(q.pet.root); q.pet.root.position.set(q.tx, 0, q.tz); } }
 function tagAlong(m, x, z, a, dt) {
   const r = m.root, tx = x - Math.sin(a) * 1.3 + Math.cos(a) * .7, tz = z - Math.cos(a) * 1.3 - Math.sin(a) * .7, dx = tx - r.position.x, dz = tz - r.position.z, d = Math.hypot(dx, dz); if (d > 12) { r.position.set(tx, 0, tz); return m.update(dt, 0); }
@@ -493,8 +500,8 @@ function burst(x, y, z, n = 7) { // floating hearts
 const petPet = (m, i) => { me.play('clap', 1.1); m.joy = 1.6; burst(m.root.position.x, m.tall * 1.3 + .2, m.root.position.z); Snd.fx('pet'); toast(PETS[S.home.pets[i].k].say + '!'); };
 function homeFrame(dt) {
   for (const h of hearts.slice()) { h.t += dt; h.s.position.y += h.v * dt; h.s.position.x += Math.sin(h.t * 5 + h.w) * dt * .25; if (h.t > 1.5) { h.s.parent && h.s.parent.remove(h.s); hearts.splice(hearts.indexOf(h), 1); } }
-  if (live.pal && (scene === town || scene === home)) { live.pal.root.visible = mode !== 'drive' && mode !== 'title'; tagAlong(live.pal, P.x, P.z, P.a, dt); }
-  if (scene !== home) return;
+  if (live.pal && (scene === town || scene === home || scene === inside)) { live.pal.root.visible = mode !== 'drive' && mode !== 'title' && mode !== 'decor'; tagAlong(live.pal, P.x, P.z, P.a, dt); }
+  if (scene === inside && inside) insideFrame(dt); if (scene !== home) return;
   for (const p of live.pets) {
     if (PETS[S.home.pets[p.i].k].swim) { // laps of the pond, coming over to say hello
       const by = mode === 'home' && Math.hypot(P.x - POND.x, P.z - POND.z) < POND.r + 1.6, wx = p.tx - p.x, wz = p.tz - p.z, w = Math.hypot(wx, wz); let v = .55; if (!p.wet || w < .2) { p.wet = 1; const a = Math.random() * TAU, r = Math.random() * 1.25; p.tx = POND.x + Math.cos(a) * r; p.tz = POND.z + Math.sin(a) * r; if (Math.hypot(p.x - POND.x, p.z - POND.z) > 1.5) { p.x = POND.x; p.z = POND.z; } }
@@ -511,7 +518,7 @@ function homeFrame(dt) {
 const SPOTS = [
   { id: 'exit', x: -6, z: 26, r: 1.8, act: 'Back to town', vb: 'Go', go: () => fade(toTown) },
   { id: 'sale', x: -10.6, z: 19.6, r: 2.8, act: 'Buy this house', vb: 'Buy', no: true, go: () => saleMenu() },
-  { id: 'door', x: -6, z: 7.6, r: 1.7, get act() { return S.home.own ? 'Go to your closet' : 'Buy this house'; }, vb: 'Go in', go: () => S.home.own ? fade(() => openStudio('top', { done: () => fade(() => goHome(-6, 9.6, 0)) })) : saleMenu() },
+  { id: 'door', x: -6, z: 7.6, r: 1.7, get act() { return S.home.own ? 'Go inside' : 'Buy this house'; }, vb: 'Go in', go: () => S.home.own ? fade(() => goInside()) : saleMenu() },
   ...BAYS.map((x, i) => ({ id: 'bay' + i, x, z: 7.2, r: 1.9, vb: 'Look', get act() { const c = S.home.cars[i]; return !S.home.own ? 'A three-car garage' : c ? 'Your ' + CARS[c.k].n.toLowerCase() : 'Choose a car for bay ' + (i + 1); }, go: () => S.home.own ? carMenu(i) : saleMenu() })),
   { id: 'pets', x: 2.4, z: -15.5, r: 2, vb: 'Look', get act() { return S.home.own ? 'Your pets' : 'A yard for pets'; }, go: () => S.home.own ? petMenu() : saleMenu() }
 ];
@@ -528,7 +535,7 @@ function snap(key, make, y, span, a) {
 const carPic = (k, c) => snap('car' + k + c, () => makeCar(k, c), .7, k === 'limo' ? 6.6 : 5.2, 2.45 - PI / 2), petPic = (k, c) => snap('pet' + k + c, () => makePet(k, c), PETS[k].price > 2000 ? .85 : PETS[k].swim ? .24 : .42, PETS[k].price > 2000 ? 3.1 : PETS[k].swim ? 1.25 : 1.7, .6);
 const pics = () => $('card').querySelectorAll('canvas[data-pic]').forEach(c => { const [t, k, q] = c.dataset.pic.split(':'); c.getContext('2d').drawImage(t === 'car' ? carPic(k, q) : petPic(k, q), 0, 0); });
 const pic = (t, k, c) => `<canvas width="220" height="150" data-pic="${t}:${k}:${c}"></canvas>`, short = p => S.money < p ? `<small>${cash(p)}</small>Need ${cash(p - S.money)} more` : `<small>${cash(p)}</small>`;
-function saleMenu() { const ok = S.money >= HOUSE_PRICE; modal(`<h2>12 Maple Lane</h2><p>A house of your own, with a closet, a pool, a garage for three cars and a fenced yard for up to ${PEN_MAX} pets. There is a loop road outside for a drive.</p>${fund()}<p>${ok ? 'You have enough. It is yours if you want it.' : `Earn ${cash(HOUSE_PRICE - S.money)} more in shows and games, and it is yours.`}</p><div class="row">${ok ? `<button class="go" data-home="buy">Buy it for ${cash(HOUSE_PRICE)}</button>` : ''}<button ${ok ? '' : 'class="go"'} data-x>${ok ? 'Not yet' : 'Keep looking around'}</button></div>`); }
+function saleMenu() { const ok = S.money >= HOUSE_PRICE; modal(`<h2>12 Maple Lane</h2><p>A house of your own, with rooms to decorate, a closet, a pool, a garage for three cars and a fenced yard for up to ${PEN_MAX} pets. There is a loop road outside for a drive.</p>${fund()}<p>${ok ? 'You have enough. It is yours if you want it.' : `Earn ${cash(HOUSE_PRICE - S.money)} more in shows and games, and it is yours.`}</p><div class="row">${ok ? `<button class="go" data-home="buy">Buy it for ${cash(HOUSE_PRICE)}</button>` : ''}<button ${ok ? '' : 'class="go"'} data-x>${ok ? 'Not yet' : 'Keep looking around'}</button></div>`); }
 function carMenu(i) {
   const c = S.home.cars[i];
   if (c) modal(`<h2>${CARS[c.k].n}</h2><div class="it car" style="cursor:default;padding:0">${pic('car', c.k, c.c)}</div><h3 style="margin:14px 0 8px">Paint, free</h3><div class="sw">${COLORS.map(q => `<button style="background:${q}" aria-label="Colour ${q}" aria-pressed="${q === c.c}" data-home="paint" data-v="${i}:${q}"></button>`).join('')}</div><div class="row"><button class="go" data-home="drive" data-v="${i}">Drive it</button><button data-home="sell" data-v="${i}">Sell for ${cash(CARS[c.k].price / 2)}</button><button data-x>Close</button></div>`);
@@ -540,6 +547,7 @@ function petMenu() {
 $('card').addEventListener('input', e => { const i = e.target.dataset && e.target.dataset.pet; if (i !== undefined && S.home.pets[i]) { S.home.pets[i].n = e.target.value.trim().slice(0, 14) || PETS[S.home.pets[i].k].n; save(); } });
 function homeClick(a, v, b) {
   const H = S.home, [i, q] = String(v || '').split(':'), keep = f => { const y = $('card').scrollTop; f(); $('card').scrollTop = y; };
+  if (a.startsWith('in-')) return insideClick(a.slice(3), v);
   if (a === 'buy' && !H.own && S.money >= HOUSE_PRICE) { H.own = true; pay(-HOUSE_PRICE, true); ownSync(); $('modal').hidden = true; Snd.fx('win'); Snd.fx('cheer'); toast('Welcome home!'); me.play('cheer', 4); for (let k = 0; k < 4; k++) burst(P.x + (Math.random() - .5) * 4, 1.6 + k * .4, P.z + (Math.random() - .5) * 4, 9); }
   if (!H.own) return;
   if (a === 'car' && CARS[q] && !H.cars[i] && S.money >= CARS[q].price) { H.cars[i] = { k: q, c: CARS[q].c }; pay(-CARS[q].price); homeSync(); toast('It’s yours!'); burst(BAYS[i], 2, 6, 12); carMenu(+i); }
@@ -578,6 +586,214 @@ function drive(dt) {
   if ((c.t -= dt) < 0) { c.t = .15; if (!busy) { $('bar').hidden = false; $('bar').innerHTML = `<span class="spd">${Math.round(Math.abs(c.v) * 2.237)}</span> mph`; } }
 }
 
+/* ---------- inside the house ---------- */
+let inside = null; const IBLOCKS = [], RAY = new THREE.Raycaster(), dec = { g: new Map(), held: null, sel: -1, undo: [], snap: true, tab: 'living', room: false, a: 0, p: 1.02, d: 1, tx: 0, tz: 0, cx: 0, cz: 0, froom: 'living', queue: [] };
+const placed = () => S.home.items.filter(q => q.p), rec = i => S.home.items.find(q => q.i === i), solidItem = d => d.how === 'floor' && d.k !== 'mannequin' || d.k === 'mannequin';
+function goInside(x = 0, z = 4.7, a = PI) {
+  decOff(); cancel(); if (!inside) { inside = buildInside(); inside.environment = boot.env; inside.userData.sides.forEach(g => g.traverse(m => { m.castShadow = false; })); } for (const d of extras) d.dispose(); extras = []; act = null; car = null; Snd.engine(false);
+  if (!S.home.gift) { S.home.gift = true; giveItem('rugr', 0, 1.2); giveItem('plant', 8.4, -.1); save(); setTimeout(() => toast('Make it yours!'), 700); }
+  mode = 'inside'; solid = IBLOCKS; yard = [8.72, 6.22]; Object.assign(P, { x, z, a, y: 0, vy: 0, home: true, sit: null }); me.air = false; me.root.visible = true; me.root.rotation.set(0, a, 0); orbit.a = a + PI; orbit.p = .2; orbit.d = 3.6;
+  grab(); go(inside); me.pose = null; me.apply(S.look); shift(0, 0); cam.fov = 52; cam.updateProjectionMatrix(); $('bar').style.left = ''; show('emotes'); hud(); setHud(true); syncInside(); buddySync(); const p = placed().find(q => q.k === 'record'); if (p && S.home.rec >= 0 && Snd.cur !== S.home.rec) Snd.song(S.home.rec); Snd.music('inside');
+}
+const newId = () => S.home.items.reduce((a, q) => Math.max(a, q.i), -1) + 1;
+function giveItem(k, x, z) { const t = { i: newId(), k, p: 1, x, z, y: 0, r: 0, s: 0, c: DECOR[k].c }; S.home.items.push(t); return t; }
+
+/* the parts of an item that change: trophies, photos, swimmers, clothes, flames */
+const bedPets = () => { const l = S.home.pets.map((p, i) => ({ p, i })).filter(q => q.i !== S.home.pal && !PETS[q.p.k].swim && PETS[q.p.k].price < 2000), m = new Map(); placed().filter(q => q.k === 'petbed').forEach((q, i) => l[i] && m.set(q.i, l[i])); return m; };
+const axo = () => S.home.pets.find(p => PETS[p.k].swim);
+function stateKey(q) { const k = q.k; return k + q.c + (k === 'trophy' ? S.wins : k === 'photos' ? JSON.stringify(S.snaps) : k === 'mannequin' ? JSON.stringify(q.l || 0) : k === 'tank' ? JSON.stringify(axo() || 0) : k === 'petbed' ? JSON.stringify((bedPets().get(q.i) || {}).p || 0) : ''); }
+const lookPic = l => snap('look' + JSON.stringify(l), () => { const d = new Doll(l); d.play('hip', 9); return { root: d.root, update: () => { d.update(.01); d.update(3); } }; }, 1.0, 3.2, .3);
+function dressUp(q, g) { // returns what to animate, and how to clean up
+  const o = { up: null, end: null }, add = (geo, mat, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); g.add(m); return m; }, k = q.k;
+  if (k === 'trophy') { const n = Math.min(12, S.wins), b = new Batch(); for (let i = 0; i < n; i++) { const m = flat(i < 4 ? '#e0b84f' : i < 8 ? '#dfe3ea' : '#e59a63', .22, .85), x = (i % 4 - 1.5) * .33, y = 1.25 - Math.floor(i / 4) * .6; b.add(bx(.12, .06, .1, x, y, .02), flat('#2a1a26', .4)); b.add(rod(.014, .03, .08, x, y + .1, .02), m); b.add(surf(8, 18, (a, t) => { const r = .03 + .055 * Math.sqrt(t); return [Math.sin(a) * r + x, y + .14 + t * .15, Math.cos(a) * r + .02]; }), m); for (const e of [-1, 1]) b.add(new THREE.TorusGeometry(.035, .008, 6, 14).translate(x + e * .09, y + .225, .02), m); } if (n) b.flush(g); }
+  if (k === 'photos') S.snaps.forEach((s, i) => { const c = document.createElement('canvas'); c.width = 128; c.height = 148; c.getContext('2d').drawImage(lookPic(s.l), 46, 0, 128, 150, 0, 0, 128, 148); const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; add(new THREE.PlaneGeometry(.5, .58), texMat(t), (i % 3 - 1) * .7, i < 3 ? .38 : -.38, .03); });
+  if (k === 'mannequin') { const l = copy(q.l || S.look); l.skin = '#efe2d8'; const d = new Doll(l); d.faceM.opacity = 0; d.play(['hip', 'power', 'vogue'][q.i % 3] || 'hip', 1e9); for (let i = 0; i < 4; i++) d.update(1); d.root.position.y = .05; g.add(d.root); o.end = () => d.dispose(); }
+  if (k === 'tank' && axo()) { const p = makePet('axolotl', axo().c); p.root.scale.setScalar(.72); g.add(p.root); o.up = (t, dt) => { const u = t * .45; p.root.position.set(Math.cos(u) * .42, .72 + .1 * Math.sin(t * .9) + .06, Math.sin(u) * .08); p.root.rotation.y = -Math.cos(u) * .0 + (Math.sin(u) > 0 ? -PI / 2 : PI / 2) + .25 * Math.sin(t); p.update(dt, .5); }; o.pet = p; o.end = () => p.dispose(); }
+  if (k === 'petbed') { const v = bedPets().get(q.i); if (v) { const p = makePet(v.p.k, v.p.c); p.root.scale.multiplyScalar(.85); p.root.position.y = .02; g.add(p.root); o.up = (t, dt) => p.update(dt, 0); o.pet = p; o.pi = v.i; o.end = () => p.dispose(); } }
+  if (k === 'disco') { const m = add(new THREE.SphereGeometry(.32, 28, 20), cloth('#cfd5e0', 'sequin', q.c === '#cfd5e0' ? '#ffffff' : q.c), 0, -.62, 0); o.up = t => { m.rotation.y = t * .8; }; }
+  if (k === 'fire') { const f = [-.2, 0, .2].map((x, i) => add(new THREE.ConeGeometry(.12, .5, 10).translate(0, .25, 0), glowOf(i === 1 ? '#ffd166' : '#ff7a2c'), x, .2, .04)); o.up = t => f.forEach((m, i) => { m.scale.set(1 + .15 * Math.sin(t * 9 + i), .75 + .35 * Math.abs(Math.sin(t * (6 + i) + i * 2)), 1); m.rotation.z = .12 * Math.sin(t * 7 + i); }); }
+  if (k === 'clock') { const ink = flat('#2a1a26'), h = add(box(.018, .11, .006, 0, .05, 0), ink, 0, 0, .037), m = add(box(.012, .17, .006, 0, .08, 0), ink, 0, 0, .042); o.up = () => { const n = new Date(); m.rotation.z = -n.getMinutes() / 60 * TAU; h.rotation.z = -(n.getHours() % 12 + n.getMinutes() / 60) / 12 * TAU; }; }
+  if (k === 'aqua') { const fs = ['#ff7a3c', '#ffc93d', '#ff5c9a', '#ffffff', '#7a3fb0'].map((c, i) => { const m = add(merge([ball(.07, 0, 0, 0, 1.4, .8, .3, 8), new THREE.ConeGeometry(.06, .1, 4).rotateZ(-PI / 2).scale(1, 1, .3).translate(-.12, 0, 0)]), flat(c, .4)); return [m, i]; }); o.up = t => fs.forEach(([m, i]) => { const u = t * (.25 + i * .05) + i * 1.7; m.position.set(Math.sin(u) * .95, -.25 + i * .14 + .04 * Math.sin(t * 1.3 + i), .06); m.rotation.y = Math.cos(u) > 0 ? 0 : PI; }); }
+  return o;
+}
+function seat(q, g) { g.position.set(q.x, q.y, q.z); g.rotation.y = q.r; }
+function dropItem(i) { const e = dec.g.get(i); if (!e) return; if (e.o.end) e.o.end(); if (e.g.parent) e.g.parent.remove(e.g); e.g.traverse(m => m.geometry && m.geometry !== headGeo && m.geometry !== faceGeo && m.geometry.dispose()); dec.g.delete(i); }
+function showItem(q) { const key = stateKey(q); let e = dec.g.get(q.i); if (e && e.key !== key) { dropItem(q.i); e = null; } if (!e) { const g = makeDecor(q.k, q.c); e = { g, key, o: dressUp(q, g) }; g.userData.item = q.i; dec.g.set(q.i, e); } seat(q, e.g); const p = DECOR[q.k].how === 'wall' ? inside.userData.sides[q.s] : inside; if (e.g.parent !== p) p.add(e.g); return e; }
+function syncInside() {
+  if (!inside) return; const on = new Set(placed().map(q => q.i)); if (dec.held) on.add(dec.held.q.i); for (const i of [...dec.g.keys()]) if (!on.has(i)) dropItem(i); for (const q of placed()) showItem(q);
+  const u = inside.userData, fin = k => S.home.fin[k] || {}; u.fin.walls.forEach(m => m.material = wallMat(fin(m.userData.room).w || 'cream')); u.fin.floors.forEach(m => m.material = floorMat(fin(m.userData.room).f || 'oak'));
+  IBLOCKS.length = 0; for (const p of PARTS) IBLOCKS.push(p); IBLOCKS.push(Object.assign(obb(4.4, 9, -6.5, -5.85), { low: 1 }), Object.assign(obb(-9, -8.5, 2.4, 6.2), { low: 1 }), Object.assign(obb(-8.8, -6.3, 2.1, 2.65), { low: 1 }));
+  for (const q of placed()) { const d = DECOR[q.k]; if (d.how === 'floor') IBLOCKS.push(Object.assign(foot2(q), { low: d.h < 1.5 || d.w < 1 })); }
+  let n = 0; for (const q of placed()) { const l = DECOR[q.k].light; if (l && n < 4) { const p = u.pts[n++], c = Math.cos(q.r), s = Math.sin(q.r); p.position.set(q.x + l[0] * c + l[2] * s, q.y + l[1], q.z - l[0] * s + l[2] * c); p.color.copy(C(l[3] || q.c)); p.intensity = .5; } } for (; n < 4; n++) u.pts[n].intensity = 0;
+  const p = placed().find(q => q.k === 'record'); if (p) Snd.hifiAt(p.x, p.z); else Snd.hifiAt();
+}
+
+/* what fits where */
+const foot2 = (q, pad = .02) => { const d = DECOR[q.k]; return { x: q.x, z: q.z, hw: d.w / 2 - pad, hd: d.d / 2 - pad, c: Math.cos(q.r), s: Math.sin(q.r) }; };
+const holds = (b, x, z, m = 0) => { const dx = x - b.x, dz = z - b.z; return Math.abs(dx * b.c - dz * b.s) <= b.hw + m && Math.abs(dx * b.s + dz * b.c) <= b.hd + m; };
+function hitBox(a, b) { // two turned rectangles overlap unless some edge direction separates them
+  for (const q of [a, b]) for (const [ux, uz] of [[q.c, -q.s], [q.s, q.c]]) { const ext = o => o.hw * Math.abs(o.c * ux - o.s * uz) + o.hd * Math.abs(o.s * ux + o.c * uz); if (Math.abs((a.x - b.x) * ux + (a.z - b.z) * uz) >= ext(a) + ext(b)) return false; } return true;
+}
+const reachOf = q => { const b = foot2(q, 0), c = Math.abs(b.c), s = Math.abs(b.s); return [c * b.hw + s * b.hd, s * b.hw + c * b.hd]; };
+const wallU = q => q.s === 0 || q.s === 3 ? q.x : q.z;
+function surfaceAt(x, z, not) { let best = null; for (const q of placed()) { const d = DECOR[q.k]; if (d.surf && q.i !== not && holds(foot2(q), x, z) && (!best || d.surf > DECOR[best.k].surf)) best = q; } return best; }
+function fits(q) {
+  const d = DECOR[q.k], others = placed().filter(o => o.i !== q.i && !(dec.held && dec.held.kids.some(k => k.q.i === o.i)));
+  if (d.how === 'wall') { const u = wallU(q), L = (q.s === 0 || q.s === 3 ? 9 : 6.5) - d.w / 2; if (Math.abs(u) > L + .001) return false; const box = [u - d.w / 2, u + d.w / 2, q.y - d.h / 2, q.y + d.h / 2], over = b => box[0] < b[1] - .01 && box[1] > b[0] + .01 && box[2] < b[3] - .01 && box[3] > b[2] + .01; return !NOPIC[q.s].some(over) && !others.some(o => { const e = DECOR[o.k]; if (e.how !== 'wall' || o.s !== q.s) return false; const v = wallU(o); return over([v - e.w / 2, v + e.w / 2, o.y - e.h / 2, o.y + e.h / 2]); }); }
+  const [ex, ez] = reachOf(q), b = foot2(q); if (Math.abs(q.x) + ex > 9.01 || Math.abs(q.z) + ez > 6.51) return false;
+  if (d.how === 'ceil') return !others.some(o => DECOR[o.k].how === 'ceil' && Math.hypot(o.x - q.x, o.z - q.z) < .8);
+  if (d.how === 'rug') return !PARTS.some(p => hitBox(b, p));
+  if (d.how === 'top' && q.y > 0) return !others.some(o => o.y > 0 && DECOR[o.k].how === 'top' && hitBox(b, foot2(o)));
+  if (d.how === 'top' && !d.fl) return false;
+  return !FIXED.some(p => hitBox(b, p)) && !(d.how === 'floor' && CLEAR.some(p => hitBox(b, p))) && !others.some(o => { const e = DECOR[o.k]; return (e.how === 'floor' || e.how === 'top' && !o.y) && !(d.tuck && e.surf || e.tuck && d.surf) && hitBox(b, foot2(o)); });
+}
+const grid = (v, g) => dec.snap ? Math.round(v / g) * g : v;
+function setSpot(x, z) { // move the held item to a point on the floor, or onto the furniture there
+  const h = dec.held, q = h.q, d = DECOR[q.k], [ex, ez] = reachOf(q); h.fx = clamp(x, -9, 9); h.fz = clamp(z, -6.5, 6.5); const top = d.how === 'top', g = top ? .05 : .25; q.x = clamp(grid(x, g), -9 + ex, 9 - ex); q.z = clamp(grid(z, g), -6.5 + ez, 6.5 - ez); q.y = d.how === 'ceil' ? ROOM.h : 0; if (top) { const s = surfaceAt(q.x, q.z, q.i); if (s) q.y = DECOR[s.k].surf; } settle();
+}
+function setWall(s, u, y) { const h = dec.held, q = h.q, d = DECOR[q.k], L = (s === 0 || s === 3 ? 9 : 6.5) - d.w / 2; h.fs = s; h.fu = u; h.fy = clamp(y, .3, 3); u = clamp(grid(u, .25), -L, L); q.s = s; q.y = clamp(grid(h.fy, .1), d.h / 2 + .15, ROOM.h - d.h / 2 - .05); const w = SIDE[s]; q.r = w.r; q.x = (s === 0 || s === 3 ? u : w.x) + Math.sin(w.r) * d.d / 2; q.z = (s === 0 || s === 3 ? w.z : u) + Math.cos(w.r) * d.d / 2; settle(); }
+function settle() { // update the picture: the item, anything standing on it, and the green or red patch
+  const h = dec.held, q = h.q, d = DECOR[q.k]; showItem(q); for (const k of h.kids) { const c = Math.cos(q.r - h.r0), s = Math.sin(q.r - h.r0); k.q.x = q.x + k.dx * c + k.dz * s; k.q.z = q.z - k.dx * s + k.dz * c; k.q.r = k.r + q.r - h.r0; showItem(k.q); }
+  h.ok = fits(q); const m = dec.patch = dec.patch || new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ transparent: true, opacity: .5, depthTest: false, side: THREE.DoubleSide })); m.renderOrder = 5; m.material.color.copy(C(h.ok ? '#2fbf5b' : '#e3372e')); inside.add(m); m.visible = true;
+  if (d.how === 'wall') { m.scale.set(d.w + .12, d.h + .12, 1); m.rotation.set(0, q.r, 0); m.position.set(q.x - Math.sin(q.r) * (d.d / 2 - .02), q.y, q.z - Math.cos(q.r) * (d.d / 2 - .02)); } else { m.scale.set(d.w + .1, d.d + .1, 1); m.rotation.set(-PI / 2, 0, q.r, 'YXZ'); m.rotation.set(-PI / 2, q.r, 0, 'YXZ'); m.position.set(q.x, (d.how === 'top' ? q.y : 0) + .035, q.z); }
+}
+function aimAt(px, py, wall) { // screen point to a spot in the room
+  RAY.setFromCamera({ x: px / W * 2 - 1, y: 1 - py / H * 2 }, cam); const o = RAY.ray.origin, v = RAY.ray.direction, at = t => [o.x + v.x * t, o.y + v.y * t, o.z + v.z * t];
+  if (wall) { let best = null; SIDE.forEach((w, s) => { const nx = Math.sin(w.r), nz = Math.cos(w.r), f = v.x * nx + v.z * nz; if (f >= -1e-4) return; const t = ((w.x - o.x) * nx + (w.z - o.z) * nz) / f, p = at(t), u = s === 0 || s === 3 ? p[0] : p[2], L = s === 0 || s === 3 ? 9 : 6.5; const miss = Math.max(0, Math.abs(u) - L) + Math.max(0, -p[1]) * .6 + Math.max(0, p[1] - 3.2); if (t > 0 && (!best || miss < best.miss)) best = { s, u, y: p[1], miss }; }); return best; }
+  const onto = y => { const p = at((y - o.y) / v.y); return { x: p[0], z: p[2] }; };
+  if (dec.held) { const d = DECOR[dec.held.q.k]; if (d.how === 'ceil') return onto(ROOM.h - .5); if (d.how === 'top') for (const q of placed().filter(q => DECOR[q.k].surf && q.i !== dec.held.q.i).sort((a, b) => DECOR[b.k].surf - DECOR[a.k].surf)) { const p = onto(DECOR[q.k].surf); if (holds(foot2(q), p.x, p.z)) return p; } } return onto(0);
+}
+
+/* picking up, putting down, buying */
+const mark = () => { dec.undo.push(JSON.stringify([S.home.items, S.money, S.home.fin, S.home.fown])); if (dec.undo.length > 30) dec.undo.shift(); };
+function hold(q, how, price = 0) { const back = dec.room; letGo(); const kids = how === 'move' && DECOR[q.k].surf ? placed().filter(o => o.i !== q.i && o.y > 0 && DECOR[o.k].how === 'top' && Math.abs(o.y - DECOR[q.k].surf) < .02 && holds(foot2(q), o.x, o.z)).map(o => ({ q: o, dx: o.x - q.x, dz: o.z - q.z, r: o.r })) : []; dec.held = { q, how, price, kids, back, r0: q.r, was: JSON.stringify(S.home.items), ox: 0, oz: 0, ok: false, fx: q.x, fz: q.z, fs: q.s, fu: 0, fy: 1.6 }; dec.sel = -1; dec.room = false; if (DECOR[q.k].how === 'wall') { dec.held.fu = wallU(q); dec.held.fy = q.y || 1.6; } }
+function takeNew(k) {
+  const d = DECOR[k]; if (S.home.items.length >= DECOR_MAX) return toast('The house is full'), false; if (d.one && S.home.items.some(q => q.k === k)) return toast('You already have one'), false; if (S.money < d.price) { Snd.fx('no'); toast('Need ' + cash(d.price - S.money) + ' more'); return false; }
+  const q = { i: newId(), k, p: 1, x: dec.tx, z: dec.tz, y: 0, r: 0, s: 0, c: d.c }; if (k === 'mannequin') q.l = copy(S.look); hold(q, 'new', d.price); freeSpot(); dbar(); return true;
+}
+function takeStored(i) { const q = copy(rec(i)); q.p = 1; q.x = dec.tx; q.z = dec.tz; hold(q, 'store'); freeSpot(); dbar(); }
+function freeSpot() { const h = dec.held, d = DECOR[h.q.k]; if (d.how === 'wall') { for (const s of [0, 2, 1, 3]) for (let u = 0; u < 9; u += .5) for (const e of [-1, 1]) { setWall(s, u * e, 1.75); if (h.ok) return; } return; } for (let n = 0; n < 160; n++) { const r = .28 * Math.sqrt(n) * 1.1, a = n * 2.4; setSpot(dec.tx + Math.cos(a) * r, dec.tz + 1 + Math.sin(a) * r); if (h.ok) return; } }
+function putDown() {
+  const h = dec.held; if (!h) return; if (!h.ok) { Snd.fx('no'); toast(DECOR[h.q.k].how === 'top' && !DECOR[h.q.k].fl ? 'Put it on a table' : 'It doesn’t fit there'); if (h.how === 'move') letGo(); return; }
+  dec.undo.push(JSON.stringify([JSON.parse(h.was), S.money, S.home.fin, S.home.fown])); if (dec.undo.length > 30) dec.undo.shift(); dec.held = null; if (dec.patch) dec.patch.visible = false;
+  if (h.how === 'new') { S.home.items.push(h.q); if (h.price) pay(-h.price); else Snd.fx('good'); } else { const i = S.home.items.findIndex(o => o.i === h.q.i); S.home.items[i] = h.q; Snd.fx('wear'); }
+  if (h.back) { dec.room = true; dec.cx = clamp(h.q.x, -8.8, 8.8); dec.cz = clamp(h.q.z, -6.3, 6.3); }
+  save(); syncInside(); dec.sel = h.q.i; dpanel(); dbar();
+}
+function letGo() { const h = dec.held; if (!h) return; dec.held = null; if (h.back && pad.on) dec.room = true; if (dec.patch) dec.patch.visible = false; S.home.items = JSON.parse(h.was); syncInside(); dpanel(); dbar(); }
+function turnIt(n) {
+  const a = n * (dec.snap ? PI / 4 : PI / 12), h = dec.held; if (h) { if (DECOR[h.q.k].how === 'wall') return; h.q.r += a; setSpot(h.fx, h.fz); Snd.fx('tap'); return; }
+  const q = rec(dec.sel); if (!q || DECOR[q.k].how === 'wall') return; hold(q, 'move'); q.r += a; setSpot(q.x, q.z); if (dec.held.ok) putDown(); else { letGo(); Snd.fx('no'); toast('No room to turn it'); dec.sel = q.i; dbar(); }
+}
+const standing = q => placed().filter(o => o.y > 0 && DECOR[o.k].how === 'top' && DECOR[q.k].surf && Math.abs(o.y - DECOR[q.k].surf) < .02 && holds(foot2(q), o.x, o.z));
+function stow(sell) { const q = rec(dec.sel); if (!q) return; mark(); for (const o of standing(q)) o.p = 0; q.p = 0; if (sell) { S.home.items = S.home.items.filter(o => o.i !== q.i); pay(DECOR[q.k].price / 2); } else { Snd.fx('wear'); toast('In storage'); } dec.sel = -1; save(); syncInside(); dpanel(); dbar(); }
+function undoIt() { letGo(); if (!dec.undo.length) return; const [a, m, f, w] = JSON.parse(dec.undo.pop()); S.home.items = a; S.money = m; S.home.fin = f; S.home.fown = w; dec.sel = -1; hud(); save(); syncInside(); Snd.fx('tap'); dpanel(); dbar(); }
+
+/* decorate mode */
+function decorate() { if (mode !== 'inside') return; P.sit = null; me.root.rotation.set(0, P.a, 0); mode = 'decor'; dec.near = cam.near; cam.near = 4; Object.assign(dec, { held: null, sel: -1, undo: [], room: false, a: 0, p: 1.02, d: 1, tx: 0, tz: 0 }); show('studio'); setHud(false); me.root.visible = false; cam.fov = 34; dpanel(true); Snd.fx('good'); toast('Decorate'); }
+function decOff() { P.walk = null; getUp(); if (mode !== 'decor') return; letGo(); dec.sel = -1; dec.press = dec.grab = null; if (dec.ring) dec.ring.visible = false; $('dbar').hidden = true; me.root.visible = true; inside.userData.cut.scale.y = 1; cam.near = dec.near; cam.updateProjectionMatrix(); mode = 'inside'; }
+const decDone = () => { const { x, z, a } = P; fade(() => goInside(x, z, a)); };
+function dpanel(top) {
+  if (mode !== 'decor') return; const y = $('opts').scrollTop, card = (k, attr, note, c) => `<button class="it car" ${attr}><canvas width="220" height="150" data-dp="${k}:${c || DECOR[k].c}"></canvas><b>${DECOR[k].n}</b>${note}</button>`; let h = '';
+  $('tabs').innerHTML = DTABS.map(([k, n]) => `<button data-tab="${k}" aria-pressed="${k === dec.tab}">${n}${k === 'store' ? ` (${S.home.items.filter(q => !q.p).length})` : ''}</button>`).join('');
+  if (dec.tab === 'store') { const l = S.home.items.filter(q => !q.p); h = l.length ? `<div class="grid">${l.map(q => card(q.k, `data-ds="${q.i}"`, '<small class="own">Yours</small>', q.c)).join('')}</div>` : '<p>Nothing in storage. Things you put away wait here, and cost nothing to place again.</p>'; }
+  else if (dec.tab === 'paint') { const f = S.home.fin[dec.froom] || { w: 'cream', f: 'oak' }, row = (t, o, cur) => `<div class="grid">${Object.entries(o).map(([k, v]) => { const own = !v[1] || S.home.fown.includes(t + ':' + k); return `<button class="it" data-fin="${t}:${k}" aria-pressed="${cur === k}"><canvas class="fin" width="120" height="58" data-fc="${t}:${k}" style="aspect-ratio:auto"></canvas>${v[0]}<small class="${own ? 'own' : ''}">${own ? 'Yours' : cash(v[1])}</small></button>`; }).join('')}</div>`; h = `<h3>Room</h3><div class="ch">${Object.entries(ROOMS).map(([k, n]) => `<button data-froom="${k}" aria-pressed="${dec.froom === k}">${n}</button>`).join('')}</div><h3>Walls</h3>${row('w', WALLS, f.w)}<h3>Floor</h3>${row('f', FLOORS, f.f)}<p style="margin-top:12px">Buy each once, then use it in any room.</p>`; }
+  else h = `<p style="margin-bottom:12px">${touch ? 'Tap something, then drag it into place.' : 'Drag something into the room.'}</p><div class="grid">${Object.values(DECOR).filter(d => d.tab === dec.tab).map(d => card(d.k, `data-dk="${d.k}"`, `<small>${d.price ? cash(d.price) : 'Free'}</small>${S.money < d.price ? 'Need ' + cash(d.price - S.money) + ' more' : ''}`)).join('')}</div>`;
+  $('opts').innerHTML = h; $('opts').scrollTop = top ? 0 : y; $('foot').innerHTML = `<button data-dd="undo" ${dec.undo.length ? '' : 'disabled'}>Undo</button><button data-dd="snap" aria-pressed="${dec.snap}">${dec.snap ? 'Grid on' : 'Grid off'}</button><button data-dd="spin">Turn view</button><button class="go" data-dd="done">Done</button>`;
+  dec.queue = []; $('opts').querySelectorAll('canvas[data-dp]').forEach(c => { const o = cache['dec' + c.dataset.dp]; if (o) c.getContext('2d').drawImage(o, 0, 0); else dec.queue.push(c); });
+  $('opts').querySelectorAll('canvas[data-fc]').forEach(c => { const [t, k] = c.dataset.fc.split(':'), m = t === 'w' ? wallMat(k) : floorMat(k), x = c.getContext('2d'); if (m.map) { const i = m.map.image, w = Math.min(i.width, i.height * 2, t === 'w' ? 160 : 300); x.drawImage(i, 0, 0, w, w * .483, 0, 0, 120, 58); } else { x.fillStyle = WALLS[k][2]; x.fillRect(0, 0, 120, 58); } });
+  const a = $('tabs').querySelector('[aria-pressed=true]'); if (a && top) a.scrollIntoView({ block: 'nearest', inline: 'center' });
+}
+function decPic(k, c) { const d = DECOR[k], wall = d.how === 'wall', up = d.how === 'ceil'; return snap('dec' + k + ':' + c, () => { const g = new THREE.Group(), it = makeDecor(k, c); g.add(it); if (d.how === 'rug') it.rotation.x = .75; if (['disco', 'mannequin', 'fire', 'clock', 'aqua'].includes(k)) { const o = dressUp({ i: 0, k, c, l: S.look }, it); if (o.up) o.up(1, .01); } return { root: g }; }, wall ? 0 : up ? -d.h / 2 : d.h / 2, Math.max(d.w * 1.25, d.d * 1.2, d.h * 1.75, .3), d.how === 'rug' ? .5 : .45); }
+const ICON = { l: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5v6h6M4.500 11a8 8 0 1 1-.5 5"/></svg>', r: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 5v6h-6M19.500 11a8 8 0 1 0 .5 5"/></svg>' };
+function dbar() {
+  const h = dec.held, q = h ? h.q : rec(dec.sel), e = $('dbar'); e.hidden = !q || mode !== 'decor'; if (!q) return; const d = DECOR[q.k], turn = d.how === 'wall' ? '' : `<button data-dd="rl" aria-label="Turn left">${ICON.l}</button><button data-dd="rr" aria-label="Turn right">${ICON.r}</button>`;
+  e.innerHTML = h ? `<div class="t"><b>${d.n}<small>${h.how === 'new' ? (d.price ? cash(d.price) : 'Free') : 'Yours'}</small></b>${turn}<button class="go" data-dd="ok">${h.how === 'new' && d.price ? 'Buy' : 'Place'}</button><button data-dd="no">Cancel</button></div>` : `<div class="t"><b>${d.n}<small>Drag to move</small></b>${turn}<button data-dd="stow">Put away</button><button data-dd="sell">${d.price ? 'Sell for ' + cash(d.price / 2) : 'Remove'}</button></div>${sw(COLORS, q.c, 'dc')}`;
+}
+$('dbar').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.a === 'dc') { const q = rec(dec.sel); if (q) { mark(); q.c = b.dataset.v; save(); const x = $('dbar').querySelector('.sw').scrollLeft; syncInside(); Snd.fx('wear'); dbar(); $('dbar').querySelector('.sw').scrollLeft = x; } } else dclick(e); };
+function dclick(e) {
+  const b = e.target.closest('button'); if (!b || dec.noclick > performance.now()) return; const t = b.dataset; if (t.dk) { if (takeNew(t.dk)) Snd.fx('wear'); } else if (t.ds) { takeStored(+t.ds); Snd.fx('wear'); } else if (t.froom) { dec.froom = t.froom; Snd.fx('tap'); dpanel(); }
+  else if (t.fin) { const [k, v] = t.fin.split(':'), p = (k === 'w' ? WALLS : FLOORS)[v][1], own = !p || S.home.fown.includes(t.fin); if (!own && S.money < p) { Snd.fx('no'); return toast('Need ' + cash(p - S.money) + ' more'); } mark(); S.home.fin = copy(S.home.fin); S.home.fin[dec.froom] = Object.assign({ w: 'cream', f: 'oak' }, S.home.fin[dec.froom], { [k]: v }); if (!own) { S.home.fown = [...S.home.fown, t.fin]; pay(-p); } else { Snd.fx('wear'); save(); } syncInside(); dpanel(); }
+  else ({ undo: undoIt, snap: () => { dec.snap = !dec.snap; dpanel(); }, spin: () => { dec.a += PI / 2; }, done: decDone, rl: () => turnIt(1), rr: () => turnIt(-1), ok: putDown, no: letGo, stow: () => stow(), sell: () => stow(true) }[t.dd] || (() => { }))();
+}
+function dkey(e, code) { if (code === 'KeyR') turnIt(e.shiftKey ? 1 : -1); else if (code === 'KeyZ') undoIt(); else if (code === 'Delete' || code === 'Backspace') { if (dec.held) letGo(); else stow(); } else if (code === 'Escape') { if (dec.held) letGo(); else if (dec.sel >= 0) { dec.sel = -1; dbar(); } else decDone(); } else if (code === 'Enter' && dec.held) putDown(); }
+// dragging, from the drawer or in the room
+const overPanel = (x, y) => { const b = $('studio').getBoundingClientRect(); return x >= b.left && x <= b.right && y >= b.top && y <= b.bottom; };
+function follow(e) { const h = dec.held, wall = DECOR[h.q.k].how === 'wall', a = aimAt(e.clientX, e.clientY, wall); if (!a) return; if (wall) setWall(a.s, a.u, a.y); else setSpot(a.x + h.ox, a.z + h.oz); }
+$('opts').addEventListener('pointerdown', e => { if (mode !== 'decor') return; const b = e.target.closest('[data-dk],[data-ds]'); dec.press = b ? { b, id: e.pointerId, x: e.clientX, y: e.clientY, t: e.pointerType } : null; });
+$('opts').addEventListener('dragstart', e => e.preventDefault());
+addEventListener('pointermove', e => {
+  if (mode !== 'decor') return; const p = dec.press;
+  if (p && p.id === e.pointerId && !dec.held) { const dx = Math.abs(e.clientX - p.x), dy = Math.abs(e.clientY - p.y); if (p.t === 'mouse' ? dx + dy > 8 : dx > 12 && dx > dy) { dec.press = null; dec.noclick = performance.now() + 1e6; const t = p.b.dataset, ok = t.dk ? takeNew(t.dk) : (takeStored(+t.ds), true); if (ok) dec.held.drag = e.pointerId; } }
+  const h = dec.held; if (h && h.drag === e.pointerId && !overPanel(e.clientX, e.clientY)) { h.over = 1; follow(e); }
+});
+addEventListener('pointerup', e => { if (dec.noclick) dec.noclick = dec.noclick > performance.now() + 9e4 ? performance.now() + 60 : 0; dec.press = null; const h = dec.held; if (mode !== 'decor' || !h || h.drag !== e.pointerId) return; h.drag = undefined; h.ox = h.oz = 0; if (overPanel(e.clientX, e.clientY)) { letGo(); return; } if (h.ok || h.how === 'move') putDown(); else { Snd.fx('no'); dbar(); } });
+addEventListener('pointercancel', () => { dec.press = dec.grab = null; if (dec.held) dec.held.drag = undefined; });
+function itemUnder(x, y) { RAY.setFromCamera({ x: x / W * 2 - 1, y: 1 - y / H * 2 }, cam); const hits = RAY.intersectObjects([...dec.g.values()].map(q => q.g), true); for (const q of hits) { let o = q.object, vis = true; while (o && o.userData.item === undefined) { vis = vis && o.visible; o = o.parent; } if (o && vis && o.parent.visible) return rec(o.userData.item); } const f = aimAt(x, y); return placed().find(q => DECOR[q.k].how === 'floor' && holds(foot2(q), f.x, f.z, .15)) || null; }
+cv.addEventListener('pointerdown', e => { if (mode !== 'decor') return; if (ptr.size > 1) { dec.grab = null; return; } if (dec.held) { dec.held.drag = e.pointerId; follow(e); return; } const q = itemUnder(e.clientX, e.clientY); dec.grab = { q, id: e.pointerId, x: e.clientX, y: e.clientY, moved: false }; if (q) { dec.sel = q.i; Snd.fx('tap'); dbar(); } });
+cv.addEventListener('pointermove', e => {
+  const g = dec.grab; if (mode !== 'decor' || !g || g.id !== e.pointerId || dec.held || ptr.size > 1) return; const dx = e.clientX - g.x, dy = e.clientY - g.y; if (!g.moved && Math.hypot(dx, dy) < 6) return;
+  if (g.q) { const q = g.q; dec.grab = null; hold(q, 'move'); dec.held.drag = e.pointerId; if (DECOR[q.k].how !== 'wall') { const a = aimAt(g.x, g.y); dec.held.ox = q.x - a.x; dec.held.oz = q.z - a.z; } $('dbar').hidden = true; follow(e); } else { g.moved = true; dec.a -= dx * .006; dec.p = clamp(dec.p + dy * .004, .45, 1.5); g.x = e.clientX; g.y = e.clientY; }
+});
+cv.addEventListener('pointerup', e => { const g = dec.grab; if (mode === 'decor' && g && g.id === e.pointerId) { if (!g.q && !g.moved) { dec.sel = -1; dbar(); } dec.grab = null; } });
+function sidesFor() { const c = cam.position, s = inside.userData.sides; s[0].visible = c.z > -6.45; s[1].visible = c.x > -8.95; s[2].visible = c.x < 8.95; s[3].visible = c.z < 6.45; }
+function decorFrame(dt) {
+  const box = $('studio').getBoundingClientRect(), side = box.height > H * .9, e = 1 - Math.exp(-dt * 7), f = side ? (W - box.width) / H : W / (H - box.height), k = (side ? 1 : H / (H - box.height)) * Math.max(1, 1.42 / f) * (H < 520 ? 1.08 : 1), T = dec.held || dec.sel >= 0;
+  shift(side ? box.width / 2 : 0, (side ? 0 : box.height / 2) + (T ? (H < 520 ? 14 : 30) : 0)); $('dbar').style.left = side ? (W - box.width) / 2 + 'px' : '50%'; $('dbar').style.bottom = side ? (pad.on ? $('hint').offsetHeight + 24 + 'px' : '') : box.height + 8 + 'px'; $('dbar').style.maxWidth = side ? W - box.width - 20 + 'px' : '';
+  const mx = (keys.ArrowRight || keys.KeyD ? 1 : 0) - (keys.ArrowLeft || keys.KeyA ? 1 : 0), mz = (keys.ArrowDown || keys.KeyS ? 1 : 0) - (keys.ArrowUp || keys.KeyW ? 1 : 0); if (mx || mz) { dec.tx = clamp(dec.tx + (Math.cos(dec.a) * mx + Math.sin(dec.a) * mz) * dt * 6, -8, 8); dec.tz = clamp(dec.tz + (-Math.sin(dec.a) * mx + Math.cos(dec.a) * mz) * dt * 6, -6, 6); }
+  const c = dec.c = dec.c || { a: 0, p: 1, d: 1, x: 0, z: 0 }; c.a = lerp(c.a, dec.a, e); c.p = lerp(c.p, dec.p, e); c.d = lerp(c.d, dec.d, e); c.x = lerp(c.x, dec.tx, e); c.z = lerp(c.z, dec.tz, e); const d = 25 * k * c.d;
+  cam.position.set(c.x + Math.sin(c.a) * Math.cos(c.p) * d, Math.sin(c.p) * d, c.z + Math.cos(c.a) * Math.cos(c.p) * d); cam.lookAt(c.x, .3, c.z); const u = inside.userData.cut; u.scale.y = lerp(u.scale.y, .28, e); sidesFor();
+  if (dec.queue.length) { const q = dec.queue.shift(); if (q.isConnected) q.getContext('2d').drawImage(decPic(...q.dataset.dp.split(':')), 0, 0); }
+  const r = dec.ring = dec.ring || (() => { const m = new THREE.Mesh(new THREE.RingGeometry(.28, .38, 32).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ color: C('#e3372e'), depthTest: false, transparent: true })); m.renderOrder = 6; inside.add(m); return m; })(); r.visible = dec.room; r.position.set(dec.cx, .05, dec.cz);
+}
+// controller: browse the drawer, or press triangle to reach into the room
+function underRing() { const l = placed(), inB = q => holds(foot2(q), dec.cx, dec.cz, .1), by = h => l.find(q => DECOR[q.k].how === h && inB(q)); return by('top') || by('floor') || by('ceil') || by('rug') || l.filter(q => DECOR[q.k].how === 'wall').map(q => [Math.hypot(q.x - dec.cx, q.z - dec.cz), q]).filter(q => q[0] < 1.4).sort((a, b) => a[0] - b[0]).map(q => q[1])[0]; }
+function decPad(p, dt, hit, press1, lx, ly, rx, ry) {
+  dec.a -= rx * dt * 2; dec.p = clamp(dec.p + ry * dt * 1.2, .45, 1.5); if (p.b[6]) dec.d = clamp(dec.d * (1 + dt), .35, 1.25); if (p.b[7]) dec.d = clamp(dec.d * (1 - dt), .35, 1.25); const h = dec.held, gx = Math.cos(dec.a) * lx + Math.sin(dec.a) * ly, gz = -Math.sin(dec.a) * lx + Math.cos(dec.a) * ly;
+  if (h) {
+    hint(tip(['Left stick', 'Move'], ['L1 R1', 'Turn'], ['✕', h.how === 'new' && h.price ? 'Buy and place' : 'Place'], ['○', 'Cancel'])); if (lx || ly) { if (DECOR[h.q.k].how === 'wall') { const ring = [0, 2, 3, 1], sg = s => s === 0 || s === 2 ? 1 : -1, L = s => s === 0 || s === 3 ? 9 : 6.5; let s = h.fs, u = h.fu + sg(s) * lx * dt * 4; if (Math.abs(u) > L(s)) { const n = ring[(ring.indexOf(s) + (lx > 0 ? 1 : 3)) % 4]; u = (lx > 0 ? -1 : 1) * sg(n) * L(n); s = n; dec.a = SIDE[s].r; } setWall(s, u, h.fy - ly * dt * 1.8); } else setSpot(h.fx + gx * dt * 5, h.fz + gz * dt * 5); }
+    if (hit(0)) putDown(); else if (hit(1)) letGo(); else if (hit(4)) turnIt(1); else if (hit(5)) turnIt(-1); return;
+  }
+  if (dec.room) {
+    dec.cx = clamp(dec.cx + gx * dt * 6, -8.8, 8.8); dec.cz = clamp(dec.cz + gz * dt * 6, -6.3, 6.3); const q = underRing(), i = q ? q.i : -1; if (i !== dec.sel) { dec.sel = i; dbar(); } hint(tip(['Left stick', 'Find an item'], ['✕', 'Pick up'], ['□', 'Put away'], ['○', 'Back to the drawer']));
+    if (q && hit(0)) { hold(q, 'move'); if (DECOR[q.k].how === 'wall') setWall(q.s, wallU(q), q.y); else setSpot(q.x, q.z); dbar(); } else if (q && hit(2)) stow(); else if (hit(1) || hit(3)) { dec.room = false; dec.sel = -1; dbar(); } return;
+  }
+  hint(tip(['✕', 'Pick up'], ['L1 R1', 'Tabs'], ['△', 'Move things in the room'], ['□', 'Undo'], ['Options', 'Done']));
+  if (hit(0)) press1(); else if (hit(3)) { dec.room = true; dec.cx = dec.tx; dec.cz = dec.tz + 1; } else if (hit(2)) undoIt(); else if (hit(9) || hit(1)) decDone(); else if (hit(4) || hit(5)) { const i = DTABS.findIndex(t => t[0] === dec.tab), n = (i + (hit(5) ? 1 : DTABS.length - 1)) % DTABS.length; cursorKey = ''; setCursor(null); $('tabs').children[n].click(); }
+}
+
+/* using things */
+function insideSpot() {
+  if (P.sit) return { id: 'up', act: 'Get up', vb: 'Get up', go: getUp }; if (Math.abs(P.x) < 1.1 && P.z > 5.1) return { id: 'out', act: 'Go outside', vb: 'Go out', go: () => fade(() => goHome(-6, 9.6, 0)) }; if (P.x < -6.2 && P.z > 2.3) return { id: 'closet', act: 'Open your closet', vb: 'Dress', go: () => fade(() => openStudio('top', { done: () => fade(() => goInside(-5.2, 3, PI / 2)) })) };
+  let b = null, s = .75; for (const q of placed()) { const d = DECOR[q.k]; if (!d.use && !d.seat && !d.lie) continue; if (d.how === 'wall') { const w = Math.hypot(P.x - q.x, P.z - q.z) - .8; if (w < s) { s = w; b = q; } continue; } const f = foot2(q), dx = P.x - q.x, dz = P.z - q.z, u = Math.hypot(Math.max(0, Math.abs(dx * f.c - dz * f.s) - f.hw), Math.max(0, Math.abs(dx * f.s + dz * f.c) - f.hd)); if (u < s) { s = u; b = q; } }
+  if (!b) return null; const d = DECOR[b.k], o = (dec.g.get(b.i) || {}).o || {}, act = b.k === 'petbed' ? (o.pet ? 'Pet ' + S.home.pets[o.pi].n : 'An empty pet bed') : b.k === 'tank' ? (axo() ? 'Say hello to ' + axo().n : 'An empty tank') : d.act || (d.lie ? 'Lie down' : 'Sit down'); return { id: 'it' + b.i, act, vb: d.use ? 'Use' : d.lie ? 'Lie down' : 'Sit', go: () => useItem(b) };
+}
+function useItem(q) {
+  const d = DECOR[q.k], e = dec.g.get(q.i), o = e ? e.o : {}, c = Math.cos(q.r), s = Math.sin(q.r), at = (x, z) => [q.x + x * c + z * s, q.z - x * s + z * c];
+  if (d.use === 'record') return modal(`<h2>Record player</h2><p>Pick a record for the house.</p><div class="list">${TRACKS.map(([n], i) => `<button data-home="in-rec" data-v="${i}"><b>${n}</b><em>${Snd.cur === i ? 'Playing' : 'Play'}</em></button>`).join('')}</div><div class="row"><button data-x>Close</button></div>`);
+  if (d.use === 'vanity') return fade(() => openStudio('makeup', { done: () => fade(() => goInside(P.x, P.z, P.a)) })); if (d.use === 'mirror') return me.play(pick(['hip', 'vogue', 'kiss', 'peace']), 2.6), Snd.fx('good');
+  if (d.use === 'photos') { modal(`<h2>Winning outfits</h2><p>${S.snaps.length ? `Your last ${S.snaps.length === 1 ? 'win' : S.snaps.length + ' wins'}.` : 'Win a runway show and the outfit goes up on this wall.'}</p><div class="grid">${S.snaps.map((n, i) => `<div class="it car"><canvas width="220" height="150" data-lk="${i}"></canvas>${esc(n.th)}</div>`).join('')}</div><div class="row"><button class="go" data-x>Close</button></div>`); $('card').querySelectorAll('[data-lk]').forEach(x => x.getContext('2d').drawImage(lookPic(S.snaps[x.dataset.lk].l), 0, 0)); return; }
+  if (d.use === 'trophy') { me.play('cheer', 1.6); return toast(S.wins ? S.wins + (S.wins === 1 ? ' show won!' : ' shows won!') : 'Win a show to fill it'); }
+  if (d.use === 'mannequin') return modal(`<h2>Dress the mannequin</h2><p>Put one of your looks on display.</p><div class="list"><button data-home="in-man" data-v="${q.i}:now"><b>What you’re wearing</b><em>Use</em></button>${S.saves.map((l, i) => l ? `<button data-home="in-man" data-v="${q.i}:${i}"><b>Saved look ${i + 1}</b><em>Use</em></button>` : '').join('')}</div><div class="row"><button data-x>Close</button></div>`);
+  if (d.use === 'tank' || d.use === 'petbed') { if (!o.pet) return toast(d.use === 'tank' ? 'Adopt an axolotl in the yard' : 'Adopt a pet in the yard'); o.pet.joy = 1.4; me.play('clap', 1.1); burst(q.x, d.h + .3, q.z); Snd.fx('pet'); return toast(PETS[d.use === 'tank' ? 'axolotl' : S.home.pets[o.pi].k].say + '!'); }
+  if (d.use === 'strut') { const [x, z] = at(-2.1, 0); P.x = x; P.z = z; P.a = q.r + PI / 2; orbit.a = P.a + PI * .8; P.walk = { t: 0, a: P.a }; Snd.fx('cheer'); return; }
+  let [sx, sz] = [0, 0]; if (d.seat) [sx, sz] = d.seat.map(p => [p, Math.hypot(at(...p)[0] - P.x, at(...p)[1] - P.z)]).sort((a, b) => a[1] - b[1])[0][0]; const [x, z] = d.lie ? at(P.x * c - P.z * s > q.x * c - q.z * s ? d.w * .22 : -d.w * .22, .78) : at(sx, sz);
+  P.sit = { x, z, y: d.lie ? d.sh + .1 : d.sh + .09 - .55, a: q.r + (d.face || 0), lie: !!d.lie, keys: d.use === 'piano', t: 0, n: 0 }; me.play(d.lie ? 'lie' : P.sit.keys ? 'keys' : 'sit', 1e9); Snd.duck = P.sit.keys; Snd.route(); Snd.fx('wear');
+}
+function getUp() { if (!P.sit) return; P.sit = null; me.pose = null; me.root.rotation.set(0, P.a, 0); Snd.duck = false; Snd.route(); }
+function insideClick(a, v) {
+  if (a === 'rec') { S.home.rec = +v; Snd.song(+v); save(); $('modal').hidden = true; toast(TRACKS[v][0]); } if (a === 'man') { const [i, w] = v.split(':'), q = rec(+i), l = w === 'now' ? S.look : S.saves[w]; if (q && l) { q.l = copy(l); save(); syncInside(); $('modal').hidden = true; Snd.fx('wear'); } }
+}
+function insideFrame(dt) {
+  for (const [, e] of dec.g) if (e.o.up) e.o.up(time, dt); if (mode === 'inside') { inside.userData.cut.scale.y = 1; sidesFor(); if ($('modal').hidden || true) Snd.ear(P.x, 1.6, P.z, P.x - cam.position.x, P.z - cam.position.z); }
+  const t = P.sit; if (t && mode === 'inside') {
+    t.t += dt; if (t.t > .3 && (me.speed > .35 || me.air)) return getUp(); me.root.rotation.order = 'YXZ'; me.root.position.set(t.x, t.y, t.z); me.root.rotation.set(t.lie ? -PI / 2 : 0, t.a, 0); if (!me.pose) me.play(t.lie ? 'lie' : t.keys ? 'keys' : 'sit', 1e9);
+    if (t.keys && Snd.ctx && t.t > t.n) { const ch = [[48, 60, 64, 67, 71], [45, 57, 60, 64, 67], [50, 57, 62, 65, 69], [43, 55, 59, 62, 65]][Math.floor(t.t / 2.4) % 4], n = Math.round(t.n / .3) % 8, hz = m => 440 * 2 ** ((m - 69) / 12), now = Snd.ctx.currentTime; if (n === 0) Snd.note(hz(ch[0]), now, 1.8, 'triangle', .2, Snd.out, 1400); Snd.note(hz(ch[1 + (n * 3) % 4] + (n % 4 === 3 ? 12 : 0)), now, 1.1, 'triangle', .15, Snd.out, 3200); t.n += .3; }
+  }
+  const w = P.walk; if (w && mode === 'inside') { w.t += dt; if (w.t < 2.4) { P.x += Math.sin(w.a) * 1.65 * dt; P.z += Math.cos(w.a) * 1.65 * dt; me.root.position.set(P.x, .05, P.z); me.update(dt, 1.5, true); } else { P.walk = null; me.play(pick(['vogue', 'power', 'star', 'kiss']), 2.4); Snd.fx('shutter'); burst(P.x, 1.9, P.z, 8); } }
+}
+on('bDec', decorate);
+
 /* ---------- PS5 (or any standard) controller ---------- */
 // Button numbers: 0 cross, 1 circle, 2 square, 3 triangle, 4 L1, 5 R1, 6 L2, 7 R2, 8 Create, 9 Options, 10 L3, 11 R3, 12-15 d-pad up, down, left, right
 const GL = { 0: '✕', 1: '○', 2: '□', 3: '△', 4: 'L1', 5: 'R1' }, was = [], padState = { seen: false, blocked: false };
@@ -607,19 +823,19 @@ Snd.fx = function (n) { fx0.call(Snd, n); const q = buzz[n]; if (pad.on && q && 
 const seen = e => e.isConnected && !e.disabled && e.offsetParent !== null;
 const keyFor = e => e.id + JSON.stringify(e.dataset);
 function zone() {
-  if (!$('modal').hidden) return [$('card')]; if (mode === 'studio') return [$('opts'), $('foot')]; if (!$('rate').hidden) return [$('rate')]; if (mode === 'copy' && !$('poses').hidden) return [$('poses')]; return null;
+  if (!$('modal').hidden) return [$('card')]; if (mode === 'studio' || mode === 'decor' && !dec.held && !dec.room) return [$('opts'), $('foot')]; if (!$('rate').hidden) return [$('rate')]; if (mode === 'copy' && !$('poses').hidden) return [$('poses')]; return null;
 }
-const inside = z => [...z.querySelectorAll('button, a.btn, input[type=checkbox]')].filter(seen);
+const btnsIn = z => [...z.querySelectorAll('button, a.btn, input[type=checkbox]')].filter(seen);
 function setCursor(e, scroll) { if (cursor && cursor !== e) cursor.classList.remove('pf'); cursor = e; if (!e) return; cursorKey = keyFor(e); e.classList.add('pf'); if (scroll) e.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
 function keepCursor(z) {
-  if (cursor && seen(cursor) && z.some(q => q.contains(cursor))) return; const all = z.flatMap(inside);
+  if (cursor && seen(cursor) && z.some(q => q.contains(cursor))) return; const all = z.flatMap(btnsIn);
   setCursor(all.find(e => keyFor(e) === cursorKey) || (z[0].id === 'rate' ? all[2] : z[0].id === 'card' ? all.find(e => e.classList.contains('go')) : z[0].querySelector('.it[aria-pressed=true]')) || all[0] || null);
 }
 function move(z, d) {
   if (!cursor) return; const r = cursor.getBoundingClientRect(), here = z.find(q => q.contains(cursor)), v = d === 'up' || d === 'down';
   const best = (list, r) => { let b = null, s = 1e9; for (const e of list) { if (e === cursor) continue; const q = e.getBoundingClientRect(), gap = { right: q.left - r.right, left: r.left - q.right, down: q.top - r.bottom, up: r.top - q.bottom }[d]; if (gap < -6) continue; const off = v ? Math.max(0, q.left - r.right, r.left - q.right) : Math.max(0, q.top - r.bottom, r.top - q.bottom), mid = v ? Math.abs(q.left + q.right - r.left - r.right) / 2 : Math.abs(q.top + q.bottom - r.top - r.bottom) / 2; if (!v && off > 0) continue; const t = Math.max(0, gap) + off * 2.5 + mid * .25; if (t < s) { s = t; b = e; } } return b; };
-  let n = best(inside(here), r);
-  if (!n && v && z.length > 1) { const o = z[here === z[0] ? 1 : 0]; if ((d === 'down') === (here === z[0])) { const f = o.getBoundingClientRect(); n = best(inside(o).filter(e => { const q = e.getBoundingClientRect(); return q.bottom > f.top && q.top < f.bottom - 8; }), r); } }
+  let n = best(btnsIn(here), r);
+  if (!n && v && z.length > 1) { const o = z[here === z[0] ? 1 : 0]; if ((d === 'down') === (here === z[0])) { const f = o.getBoundingClientRect(); n = best(btnsIn(o).filter(e => { const q = e.getBoundingClientRect(); return q.bottom > f.top && q.top < f.bottom - 8; }), r); } }
   if (n) { setCursor(n, true); Snd.fx('tap'); }
 }
 function pause() { if (FS) return modal(`<h2>Leave the show?</h2><p>Your friends will carry on without you.</p><div class="row"><button class="go" data-x>Stay</button><button data-do="town">Leave</button></div>`); modal(`<h2>Take a break?</h2><p id="pz">Everything has stopped while you decide. If you leave now, this round won’t count.</p><div class="row"><button class="go" data-x>Keep going</button><button data-do="town">Leave</button></div>`); if (Snd.ctx && Snd.ctx.state === 'running') { Snd.hold(true); } }
@@ -647,8 +863,9 @@ function pollPad(dt) {
     $('card').scrollTop += ry * dt * 900; const x = $('card').querySelector('[data-x]') || $('card').querySelector('[data-do=town]'); hint(tip(['✕', 'Choose'], ['○', 'Back']));
     if (hit(0)) press1(); else if (x && (hit(1) || hit(9) && x.dataset.x !== undefined)) x.click();
   } else if (driving) { hint(tip(['R2', 'Gas'], ['L2', 'Brake, reverse'], ['Left stick', 'Steer'], ['✕', 'Horn'], ['○', 'Get out'])); if (hit(0)) Snd.fx('horn'); else if (hit(1)) getOut(); else if (hit(9)) $('bMenu').click(); }
-  else if (mode === 'town' || mode === 'home') {
-    hint(tip(['R2', 'Run'], ['✕', nearP ? nearP.vb || 'Go in' : 'Jump'], ['△', 'Places'], ['Options', 'Menu']));
+  else if (mode === 'decor') decPad(p, dt, hit, press1, lx, ly, rx, ry);
+  else if (mode === 'town' || mode === 'home' || mode === 'inside') {
+    hint(tip(['R2', 'Run'], ['✕', nearP ? nearP.vb || 'Go in' : 'Jump'], ['△', mode === 'inside' ? 'Decorate' : 'Places'], ['Options', 'Menu']));
     townKeys(hit);
   } else if (mode === 'dash') { hint(tip(['R2', 'Run'], ['✕', 'Jump'], ['Options', 'Pause'])); if (hit(0)) jump(); }
   else if (mode === 'studio') {
@@ -670,7 +887,7 @@ const padInfo = () => padState.blocked ? '<p><b>Controller</b> This browser is b
 
 /* ---------- the same controller, drawn on a touch screen ---------- */
 const centre = () => { orbit.a = P.a + PI; orbit.p = .24; };
-function townKeys(hit) { if (hit(6)) centre(); if (hit(0)) { if (nearP) enter(nearP); else jump(); } else if (hit(3)) $('bMap').click(); else if (hit(9)) $('bMenu').click(); else if (hit(8)) $('bSnd').click(); else for (const [i, e] of PADE) if (hit(i)) emote(e); }
+function townKeys(hit) { if (hit(6)) centre(); if (hit(0)) { if (nearP) enter(nearP); else jump(); } else if (hit(3)) { if (mode === 'inside') decorate(); else $('bMap').click(); } else if (hit(9)) $('bMenu').click(); else if (hit(8)) $('bSnd').click(); else for (const [i, e] of PADE) if (hit(i)) emote(e); }
 const vp = { a: [0, 0, 0, 0], b: [], tap: [], run: false, on: false };
 {
   const B = (i, c, t, n) => `<button data-b="${i}" class="${c}" aria-label="${n}">${t}</button>`;
@@ -704,6 +921,7 @@ function pollTouch(dt) {
   pad.x = lx; pad.y = ly; pad.run = vp.run || !!vp.b[7]; if (rx || ry) pad.look = 1.2; else pad.look -= dt;
   orbit.a -= rx * Math.abs(rx) * dt * 3.2; orbit.p = clamp(orbit.p + ry * Math.abs(ry) * dt * 1.9, .02, 1.1); if (vp.b[4]) wheel(1 + dt * 1.2); if (vp.b[5]) wheel(1 - dt * 1.2);
   shift(0, H > W ? H * .13 : 0); const t = nearP && mode !== 'dash' ? nearP.vb || 'Go in' : 'Jump'; if ($('vx').textContent !== t) { $('vx').textContent = t; $('vx').parentNode.classList.toggle('hot', t !== 'Jump'); }
+  const w3 = mode === 'inside' ? 'Decorate' : 'Places', b3 = document.querySelector('#vp [data-b="3"] small'); if (b3.textContent !== w3) b3.textContent = w3;
   const tap = vp.tap; vp.tap = []; const hit = i => tap[i]; if (mode !== 'dash') townKeys(hit); else if (hit(0)) jump(); else if (hit(6)) centre(); else if (hit(9)) pause(); else if (hit(8)) $('bSnd').click();
 }
 
@@ -714,10 +932,11 @@ function step(dt) {
   const open = !$('modal').hidden; if (wasOpen && !open) grab(); wasOpen = open; if (paused()) return;
   time += dt; for (const j of jobs.slice()) { let ok = false; try { ok = j.f(); } catch (e) { jobs.splice(jobs.indexOf(j), 1); j.no(e); continue; } if (ok) { const i = jobs.indexOf(j); if (i >= 0) jobs.splice(i, 1); j.ok(); } }
   if (mode === 'title') { crowd(dt); me.root.position.set(2.0, 0, 11.5); me.root.rotation.y = -.25; if (!me.pose) me.play(pick(['hip', 'wave', 'peace', 'vogue']), 3); me.update(dt); const n = W / H < 1; cam.position.set(n ? 1.8 : .9, n ? 1.7 : 1.35, n ? 18 : 16); cam.lookAt(n ? 1.9 : .75, n ? .6 : 1.35, 10); const u = town.userData.sun; u.target.position.set(1, 0, 8); u.position.set(14, 24, 23); }
+  else if (mode === 'decor') decorFrame(dt);
   else if (mode === 'drive') drive(dt);
   else if (roam()) { walk(dt); if (mode !== 'dash') nearby(); else $('near').hidden = true; coins.forEach((c, i) => { c.m.rotation.y = time * 3 + i; c.m.position.y = .9 + .1 * Math.sin(time * 4 + i); }); }
   else if (mode === 'studio' || mode === 'copy') studioFrame(dt); else if (mode === 'show') { showFrame(dt); confettiTick(dt); } else if (mode === 'beat') { beatFrame(dt); confettiTick(dt); }
-  $('bQuit').hidden = !(['show', 'dash', 'copy', 'beat'].includes(mode) || mode === 'studio' && brief) || !$('modal').hidden;
+  $('bDec').hidden = mode !== 'inside' || !$('modal').hidden || vp.on; $('bQuit').hidden = !(['show', 'dash', 'copy', 'beat'].includes(mode) || mode === 'studio' && brief) || !$('modal').hidden;
   netFrame(dt); homeFrame(dt);
   if (scene === town) { town.userData.tick(time); if (mode !== 'title') Snd.ear(P.x, 1.6, P.z, P.x - cam.position.x, P.z - cam.position.z); const q = 1 + .16 * Snd.thump(); for (const m of town.userData.cones) m.scale.set(q, q, 1 + (q - 1) * 4); }
 }
@@ -730,6 +949,6 @@ async function boot() {
   go(town); size(); hud(); setHud(false); show(); $('hud').hidden = true; $('bFs').hidden = !(fsOK || touch); document.body.classList.toggle('touch', touch); $('play').textContent = Net.askRoom ? 'Join your friends' : S.met ? 'Keep playing' : 'Play'; $('pals').hidden = !!Net.askRoom || Net.askHost; requestAnimationFrame(frame);
   $('play').onclick = () => { if (touch && fsOK && !fsOn()) full(true); Snd.place = S.place; Snd.pin = S.song >= 0; if (Snd.pin) Snd.cur = S.song; Snd.start(); Snd.toggle(S.sound); $('title').remove(); $('hud').hidden = false; if (S.met) { toTown(); return goRoom(); } toTown(); modal(`<h2>Welcome to Strut Street</h2><p>You have ${cash(S.money)} and a head full of ideas. Visit the shops around the square, then follow the red carpet to the Runway Hall. The three games on the south side pay cash too.</p><label class="f">What should we call you?<input type="text" id="nm" maxlength="16" placeholder="Your runway name"></label><p>${touch ? 'Walk with the left stick and look around with the right one. At a red ring, press ✕ to go in.' : 'Walk with the arrow keys (or W A S D), hold Shift to run, drag to look around, and press E at a red ring to go in. A PS5 controller works too: press any button on it.'}</p><div class="row"><button class="go" data-x data-pend>Let’s go</button></div>`); S.met = true; };
 }
-window.__game = { get home() { return home; }, get car() { return car; }, goHome, drive, homeSpot: () => nearP, live, Net, pals, get FS() { return FS; }, callShow, styled: () => finish(), get S() { return S; }, P, step, me, get mode() { return mode; }, enter, PLACES, startShow, toTown, get act() { return act; }, tryPose, press: l => press(l), pollPad, pollTouch, vp, get cursor() { return cursor; }, pad, get notes() { return notes; }, get coins() { return coins; }, get queue() { return queue; }, orbit };
+window.__game = { orbit, get dec() { return dec; }, goInside, decorate, get inside() { return inside; }, aimAt, fits, spots: () => insideSpot(), get home() { return home; }, get car() { return car; }, goHome, drive, homeSpot: () => nearP, live, Net, pals, get FS() { return FS; }, callShow, styled: () => finish(), get S() { return S; }, P, step, me, get mode() { return mode; }, enter, PLACES, startShow, toTown, get act() { return act; }, tryPose, press: l => press(l), pollPad, pollTouch, vp, get cursor() { return cursor; }, pad, get notes() { return notes; }, get coins() { return coins; }, get queue() { return queue; }, orbit };
 boot();
 })();
