@@ -432,6 +432,8 @@ const G = {
   midi: k => { k.add('body', skirt(k.B, .18, -.52, { flare: .09, amp: .035, n: 8 }), k.M); waistband(k, k.c); },
   leatherpants: k => { legs(k, 1.98, .007, .006); waistband(k, '#1d1a20'); k.add('body', box(.045, .032, .012, 0, .17, .098), k.tint('#e2e4ea', 'metal')); },
   sundress: k => { bodice(k); k.add('body', skirt(k.B, .19, -.36, { flare: .16, amp: .06, n: 14 }), k.M); k.add('body', shell(k.B, .165, .195, .014), k.tint(k.c2)); },
+  swimsuit: k => { k.add('body', shell(k.B, -.099, .385, .007, { deep: 1 }), k.M); strap(k); k.add('body', shell(k.B, .165, .185, .009), k.tint(k.c2)); },
+  trunks: k => { legs(k, .72, .016, .034); waistband(k, k.c2, .15, .022); },
   shift: k => { k.add('body', shell(k.B, .1, .466, .013), k.M); sleeves(k, .4, .014); k.add('body', skirt(k.B, .24, -.27, { flare: .09, pow: .9 }), k.M); k.add('body', new THREE.TorusGeometry(.055, .018, 8, 24).rotateX(PI / 2).translate(0, .47, 0), k.tint(k.c2)); },
   slip: k => { bodice(k, .1, .39, .007); k.add('body', skirt(k.B, .2, -.86, { flare: .1, hug: .45, amp: .02, n: 7 }), k.M); },
   ball: k => {
@@ -492,6 +494,45 @@ const ACC = {
   }),
   cape: k => { k.add('body', Object.assign(surf(20, 40, (a, t) => { const y = .445 - t * 1.18, r = lerp(.15, .33, t ** .7) * (1 + .05 * t * Math.cos(a * 9)); return [Math.sin(a) * r * 1.1, y, -.0 - Math.cos(a) * (r * .8 + .02)]; }, { a0: -1.45, a1: 1.45, ru: 3, rv: 4 }), {}), k.M); k.add('body', new THREE.TorusGeometry(.072, .018, 8, 28).rotateX(PI / 2).translate(0, .468, 0), k.tint(k.c2, 'satin')); }
 };
+const crown = (r, y0, h, k = .45) => surf(14, 40, (a, t) => [Math.sin(a) * r * Math.cos(t * 1.57) ** k, y0 + h * t, Math.cos(a) * r * 1.03 * Math.cos(t * 1.57) ** k], { ru: 3 });
+const starGeo = (R, d = .008) => { const s = new THREE.Shape(); for (let i = 0; i <= 10; i++) { const q = i % 2 ? R * .45 : R, a = i * PI / 5 + PI / 2; i ? s.lineTo(Math.cos(a) * q, Math.sin(a) * q) : s.moveTo(Math.cos(a) * q, Math.sin(a) * q); } return new THREE.ExtrudeGeometry(s, { depth: d, bevelEnabled: false }); };
+const band = (r, y, h, off = 0) => surf(4, 28, (a, t) => [Math.sin(a) * (r + off), y + (t - .5) * h, Math.cos(a) * (r + off)]);
+const rose = (x, y, z, r) => merge([ball(r * .55, x, y, z, 1, 1, 1, 7), ...Array.from({ length: 6 }, (_, i) => { const a = i / 6 * TAU; return ball(r * .55, x + Math.cos(a) * r * .55, y + Math.sin(a) * r * .55, z - r * .15, 1, 1, .7, 7); })]);
+Object.assign(ACC, {
+  cap: k => { k.add('skull', crown(.176, .07, .165), k.M); k.add('skull', surf(8, 24, (a, t) => { const q = .172 + t * .115; return [Math.sin(a) * q * .82, .078 - .03 * t * t - .02 * Math.abs(Math.sin(a)) * t, Math.cos(a) * q]; }, { a0: -.95, a1: .95 }), k.tint(k.c2)); k.add('skull', ball(.012, 0, .236, 0), k.tint(k.c2)); k.add('skull', starGeo(.028).translate(0, .135, .168), k.tint(k.c2)); },
+  bucket: k => { k.add('skull', surf(12, 40, (a, t) => { const q = t < .6 ? lerp(.185, .15, t / .6) : .15 * Math.sqrt(1 - ((t - .6) / .4) ** 2); return [Math.sin(a) * q, .075 + (t < .6 ? t / .6 * .13 : .13 + (t - .6) * .02), Math.cos(a) * q * 1.03]; }, { ru: 3 }), k.M); k.add('skull', surf(6, 40, (a, t) => { const q = .184 + t * .07; return [Math.sin(a) * q, .08 - t * .075, Math.cos(a) * q * 1.03]; }, { ru: 4 }), k.M); k.add('skull', band(.182, .092, .02, .003), k.tint(k.c2)); },
+  headband: k => k.add('skull', new THREE.TorusGeometry(.17, .017, 10, 40, PI).scale(1, 1.13, 1).translate(0, .012, .012), k.M),
+  sweatband: k => { k.add('skull', surf(5, 40, (a, t) => [Math.sin(a) * (.166 + .008 * Math.sin(t * PI)), .075 + t * .045, Math.cos(a) * (.172 + .008 * Math.sin(t * PI))]), k.M); k.add('skull', surf(2, 40, (a, t) => [Math.sin(a) * .1755, .092 + t * .012, Math.cos(a) * .1815]), k.tint(k.c2)); },
+  clips: k => both((S, s) => [[.12, .13, .09], [.085, .175, .085]].forEach(([x, y, z], i) => { const c = [k.c, k.c2 || '#ff5c9a'][i]; k.add('skull', merge([-1, 1].flatMap(q => [ball(.017, s * x + q * .015, y + .008, z + .03, 1, 1.1, .35, 7), ball(.012, s * x + q * .012, y - .012, z + .034, 1, 1, .35, 7)])), k.tint(c, 'satin')); })),
+  western: k => { k.add('skull', surf(8, 48, (a, t) => { const q = .165 + t * .17; return [Math.sin(a) * q, .1 + .085 * t * t * Math.abs(Math.sin(a)) ** 1.5 - .02 * t * Math.abs(Math.cos(a)), Math.cos(a) * q * 1.12]; }, { ru: 4 }), k.M); k.add('skull', surf(14, 36, (a, t) => { const q = .166 * (1 - .22 * t) * (t > .85 ? Math.sqrt(Math.max(0, 1 - ((t - .85) / .15) ** 2)) : 1); return [Math.sin(a) * q, .1 + .155 * t - .035 * smooth(.7, 1, t) * Math.exp(-((Math.sin(a) * q / .035) ** 2)), Math.cos(a) * q * 1.05]; }), k.M); k.add('skull', band(.167, .115, .018, .003), k.tint(k.c2, 'leather')); },
+  fedora: k => { k.add('skull', surf(6, 44, (a, t) => { const q = .165 + t * .085; return [Math.sin(a) * q, .1 - .015 * t * Math.cos(a) + .02 * t * (Math.cos(a) < 0 ? -Math.cos(a) : 0), Math.cos(a) * q * 1.08]; }, { ru: 4 }), k.M); k.add('skull', surf(14, 36, (a, t) => { const q = .166 * (1 - .2 * t) * (t > .85 ? Math.sqrt(Math.max(0, 1 - ((t - .85) / .15) ** 2)) : 1); return [Math.sin(a) * q, .1 + .14 * t - .03 * smooth(.7, 1, t) * Math.exp(-((Math.sin(a) * q / .03) ** 2)), Math.cos(a) * q * 1.05]; }), k.M); k.add('skull', band(.166, .118, .032, .003), k.tint(k.c2, 'satin')); },
+  phones: k => { k.add('skull', new THREE.TorusGeometry(.182, .012, 8, 36, PI).scale(1, 1.12, 1).translate(0, .01, 0), k.M); both((S, s) => { k.add('skull', rod(.052, .052, .035, 0, 0, 0, 22).rotateZ(PI / 2).translate(s * .172, -.02, 0), k.M); k.add('skull', rod(.032, .032, .006, 0, 0, 0, 20).rotateZ(PI / 2).translate(s * .193, -.02, 0), k.tint(k.c2, 'gem')); }); },
+  bunnyears: k => both((S, s) => { const e = (r, z) => ball(r, 0, 0, 0, 1, 4.4, .55, 10).rotateZ(-s * .16).translate(s * .075, .31, z); k.add('skull', e(.032, -.01), k.M); k.add('skull', e(.02, .006), k.tint(k.c2)); }),
+  halo: k => k.add('skull', new THREE.TorusGeometry(.12, .011, 10, 40).rotateX(PI / 2 - .15).translate(0, .31, -.01), k.tint(k.c, 'metal')),
+  square: k => shades(k, 3), aviator: k => shades(k, 4), heartshades: k => shades(k, 5),
+  goggles: k => { k.add('skull', surf(6, 28, (a, t) => { const e = Math.sin(t * PI) ** .4; return [Math.sin(a) * .166, -.012 + (t - .5) * .095 * (1 - .25 * Math.abs(a) / 1.15), Math.cos(a) * (.172 + .02 * e)]; }, { a0: -1.15, a1: 1.15 }), k.tint(k.c2, 'gem')); k.add('skull', surf(4, 40, (a, t) => [Math.sin(a) * .168, -.004 + t * .032, Math.cos(a) * .174], { a0: 1.1, a1: TAU - 1.1 }), k.M); },
+  pendant: k => { k.add('body', new THREE.TorusGeometry(.066, .0022, 6, 40).scale(1, 1.35, 1).rotateX(-.42).translate(0, .415, .07), k.tint(k.c, 'metal')); k.add('body', merge([ball(.011, -.007, .338, .142, 1, 1, .6, 8), ball(.011, .007, .338, .142, 1, 1, .6, 8), new THREE.ConeGeometry(.0165, .022, 12).rotateX(PI).scale(1, 1, .6).translate(0, .324, .142)]), k.tint(k.c2 || '#e3372e', 'gem')); },
+  bowtie: k => k.add('body', merge([-1, 1].map(s => new THREE.ConeGeometry(.026, .05, 14).rotateZ(s * PI / 2).scale(1, 1, .5).translate(s * .026, .478, .068)).concat(ball(.011, 0, .478, .072))), k.M),
+  tie: k => { k.add('body', ball(.017, 0, .47, .07, 1, 1, .6), k.M); k.add('body', surf(14, 10, (a, t) => { const w = lerp(.012, .028, t) * (t > .92 ? (1 - t) / .08 : 1), y = .465 - t * .3, p = k.B(0, y, .034); return [Math.sin(a) * w, y, p[2] + Math.cos(a) * .005]; }), k.M); },
+  bandana: k => k.add('body', surf(10, 32, (a, t) => { const f = Math.max(0, Math.cos(a)); return [Math.sin(a) * (.058 + .03 * t), .5 - t * (.03 + .1 * f ** 6), .004 + Math.cos(a) * (.056 + .04 * t + .03 * t * f)]; }, { ru: 2 }), k.M),
+  lei: k => { const cs = [k.c, k.c2 || '#ffc93d', '#ffffff']; for (let q = 0; q < 3; q++) k.add('body', merge(Array.from({ length: 9 }, (_, i) => { const u = (i * 3 + q) / 27 * TAU, c = Math.cos(u); return ball(.024, Math.sin(u) * .098, .44 - .075 * Math.max(0, c) - .012 * Math.abs(c), .012 + c * (c > 0 ? .13 : .085), 1, .8, 1, 7); })), k.tint(cs[q])); },
+  beads: k => { const cs = ['#e3372e', '#ffc93d', '#2fb7b0', '#7a3fb0', k.c]; cs.forEach((c, q) => k.add('body', merge(Array.from({ length: 7 }, (_, i) => { const u = (i * 5 + q) / 35 * TAU, z = Math.cos(u); return ball(.0085, Math.sin(u) * .07, .462 - .05 * Math.max(0, z), .008 + z * (z > 0 ? .098 : .064), 1, 1, 1, 6); })), k.tint(c, 'gem'))); },
+  studs: k => both((S, s) => k.add('skull', ball(.0075, s * .16, -.052, .003, 1, 1, 1, 8), k.tint(k.c, 'gem'))),
+  starsE: k => both((S, s) => k.add('skull', starGeo(.022, .005).rotateY(s * .9).translate(s * .157, -.09, .01), k.tint(k.c, 'metal'))),
+  featherE: k => both((S, s) => { k.add('skull', ball(.006, s * .157, -.055, .004), k.tint('#d9b45b', 'metal')); k.add('skull', ball(.013, s * .16, -.115, .004, .3, 4, 1, 8), k.M); }),
+  cherries: k => both((S, s) => { k.add('skull', merge([ball(.013, s * .157, -.105, .012), ball(.013, s * .16, -.115, -.012)]), k.tint(k.c, 'gem')); k.add('skull', merge([lock([[s * .156, -.055, .003], [s * .157, -.08, .01], [s * .157, -.097, .012]], .002, 1, 5, 5), lock([[s * .156, -.055, .003], [s * .159, -.085, -.008], [s * .16, -.105, -.012]], .002, 1, 5, 5)]), k.tint('#5d9b62')); }),
+  watch: k => { k.add('foreR', band(.027, -.228, .018), k.tint(k.c, 'leather')); k.add('foreR', rod(.019, .019, .008, 0, 0, 0, 22).rotateZ(PI / 2).translate(.031, -.228, 0), k.tint(k.c2, 'metal')); k.add('foreR', rod(.015, .015, .002, 0, 0, 0, 20).rotateZ(PI / 2).translate(.036, -.228, 0), k.tint('#ffffff', 'gem')); },
+  sportband: k => { k.add('foreR', band(.0275, -.228, .024), k.M); k.add('foreR', box(.01, .034, .03, .031, -.228, 0), k.M); k.add('foreR', box(.002, .026, .023, .037, -.228, 0), k.tint(k.c2, 'gem')); },
+  bangles: k => k.add('foreR', merge([-.2, -.212, -.224, -.236].map((y, i) => new THREE.TorusGeometry(.031 + i % 2 * .002, .0032, 6, 26).rotateX(PI / 2 + (i % 2 ? .12 : -.1)).translate(0, y, 0))), k.tint(k.c, 'metal')),
+  friend: k => [k.c, '#ffc93d', '#2fb7b0', '#7a3fb0'].forEach((c, i) => k.add('foreR', new THREE.TorusGeometry(.0285, .0035, 6, 24).rotateX(PI / 2).translate(0, -.205 - i * .009, 0), k.tint(c))),
+  cuff: k => { k.add('foreR', band(.0285, -.215, .046), k.M); k.add('foreR', merge(Array.from({ length: 14 }, (_, i) => { const a = i / 7 * TAU; return ball(.0042, Math.sin(a) * .031, -.205 - (i > 6 ? .02 : 0), Math.cos(a) * .031, 1, 1, 1, 6); })), k.tint(k.c2 || '#cfd5e0', 'metal')); },
+  corsage: k => { k.add('foreR', band(.0275, -.225, .012), k.tint('#ffffff', 'satin')); k.add('foreR', rose(0, 0, 0, .024).rotateY(PI / 2).translate(.036, -.225, 0), k.M); k.add('foreR', merge([ball(.012, .032, -.205, .016, .5, 1.4, 1, 6), ball(.012, .032, -.245, -.014, .5, 1.4, 1, 6)]), k.tint('#5d9b62')); },
+  crossbody: k => { k.add('body', lock([[-.075, .455, .02], [-.02, .36, .15], [.09, .16, .125], [.165, -.02, .02], [.1, .16, -.105], [-.01, .36, -.11], [-.075, .455, -.02]], .005, 1, 6, 40), k.tint(k.c2, 'leather')); k.add('body', box(.045, .1, .14, .19, -.06, .01), k.M); k.add('body', box(.05, .045, .144, .19, -.03, .01), k.M); k.add('body', ball(.008, .217, -.05, .01), k.tint('#e0b84f', 'metal')); },
+  basket: k => { k.add('foreL', surf(8, 28, (a, t) => { const q = .07 + .03 * t; return [Math.sin(a) * q * .75, -.5 + t * .1, Math.cos(a) * q * 1.25]; }, { ru: 5, rv: 2 }), k.tint(k.c)); k.add('foreL', rod(.05, .05, .006, 0, -.5, 0, 20).scale(1, 1, 1.6), k.tint(k.c)); k.add('foreL', ball(.07, 0, -.405, 0, .95, .35, 1.6, 10), cloth('#ffffff', 'check', '#e3372e')); k.add('foreL', new THREE.TorusGeometry(.08, .007, 6, 22, PI).rotateY(PI / 2).translate(0, -.4, 0), k.tint(k.c)); },
+  skate: k => { const g = new THREE.Shape(); g.absarc(0, .2, .05, 0, PI); g.absarc(0, -.2, .05, PI, TAU); k.add('foreL', new THREE.ExtrudeGeometry(g, { depth: .012, bevelEnabled: false, curveSegments: 14 }).rotateY(PI / 2).translate(-.06, -.3, 0), k.M); k.add('foreL', merge([.14, -.14].flatMap(y => [-.034, .034].map(z => rod(.016, .016, .014, 0, 0, 0, 12).rotateX(PI / 2).translate(-.078, -.3 + y, z)))), k.tint(k.c2)); },
+  backpack: k => { k.add('body', ball(.11, 0, .25, -.19, 1, 1.3, .62, 16), k.M); k.add('body', ball(.075, 0, .19, -.245, 1, .8, .45, 12), k.tint(k.c2)); k.add('body', new THREE.TorusGeometry(.025, .006, 6, 16, PI).translate(0, .39, -.17), k.tint(k.c2)); both((S, s) => k.add('body', lock([[s * .08, .37, -.12], [s * .09, .458, -.02], [s * .088, .4, .1], [s * .1, .27, .12], [s * .125, .17, -.03]], .011, .5, 8, 22), k.tint(k.c2))); },
+  butterfly: k => both((S, s) => { for (const [K, m, z] of [[1, k.tint('#2a1a26', 'satin'), 0], [.86, k.tint(k.c, 'satin'), .004], [.45, k.tint(k.c2 || '#ffc93d', 'satin'), .008]]) { const u = new THREE.Shape(), q = .5 + (1 - K) * .12; u.moveTo(q * 0 + (1 - K) * .16, (1 - K) * .12); u.bezierCurveTo(.1 * K + .08, .34 * K + .06, .34 * K + .06, .5 * K + .02, .46 * K + .05, .3 * K + .05); u.bezierCurveTo(.46 * K + .04, .12 * K + .04, .3 * K + .04, .04 * K + .02, .16 * K + .03, 0); u.bezierCurveTo(.36 * K + .02, -.04, .36 * K + .02, -.3 * K - .02, .2 * K + .02, -.32 * K); u.bezierCurveTo(.08 * K + .03, -.3 * K, .03, -.12 * K, (1 - K) * .16, (1 - K) * .12); k.add('wing' + S, new THREE.ShapeGeometry(u, 14).scale(s, 1, 1).translate(0, 0, -z), m); if (K < 1) k.add('wing' + S, new THREE.ShapeGeometry(u, 14).scale(s, 1, 1).translate(0, 0, z), m); } })
+});
 FINISH.fairy = { roughness: .15, metalness: .2, transparent: true, opacity: .62, depthWrite: false };
 function shades(k, t) {
   const lens = [], rim = [];
@@ -500,12 +541,15 @@ function shades(k, t) {
     if (t === 0) sh.absarc(0, 0, .04, 0, TAU);
     if (t === 1) { sh.moveTo(-s * .04, .012); sh.quadraticCurveTo(0, .036, s * .062, .044); sh.quadraticCurveTo(s * .056, -.03, 0, -.032); sh.quadraticCurveTo(-s * .042, -.028, -s * .04, .012); }
     if (t === 2) for (let i = 0; i <= 10; i++) { const q = i % 2 ? .027 : .056, a = i * PI / 5 + PI / 2; i ? sh.lineTo(Math.cos(a) * q, Math.sin(a) * q) : sh.moveTo(Math.cos(a) * q, Math.sin(a) * q); }
+    if (t === 3) { const a = .037, b = .027, q = .012; sh.moveTo(-a + q, -b); sh.lineTo(a - q, -b); sh.quadraticCurveTo(a, -b, a, -b + q); sh.lineTo(a, b - q); sh.quadraticCurveTo(a, b, a - q, b); sh.lineTo(-a + q, b); sh.quadraticCurveTo(-a, b, -a, b - q); sh.lineTo(-a, -b + q); sh.quadraticCurveTo(-a, -b, -a + q, -b); }
+    if (t === 4) { sh.moveTo(-s * .036, .022); sh.quadraticCurveTo(0, .03, s * .044, .022); sh.quadraticCurveTo(s * .046, -.03, s * .004, -.042); sh.quadraticCurveTo(-s * .034, -.034, -s * .036, .022); }
+    if (t === 5) { sh.moveTo(0, -.044); sh.bezierCurveTo(-.07, -.004, -.042, .05, 0, .02); sh.bezierCurveTo(.042, .05, .07, -.004, 0, -.044); }
     lens.push(new THREE.ShapeGeometry(sh, 20).rotateY(s * .22).translate(x, y, z + .006));
     rim.push(new THREE.ExtrudeGeometry(sh, { depth: .006, bevelEnabled: true, bevelSize: .005, bevelThickness: .003, bevelSegments: 2, curveSegments: 20 }).rotateY(s * .22).translate(x, y, z - .006));
     rim.push(lock([[s * .1, y + .006, z - .012], [s * .152, y + .008, .08], [s * .156, y, -.01]], .0045, 1, 6, 10));
   }
   rim.push(lock([[-.02, y0b(), .172], [0, y0b() + .006, .178], [.02, y0b(), .172]], .0045, 1, 6, 8));
-  k.add('skull', merge(rim), k.tint(k.c, 'leather')); k.add('skull', merge(lens), k.tint(k.c2 || '#2a1626', 'gem'));
+  k.add('skull', merge(rim), k.tint(k.c, 'leather')); k.add('skull', merge(lens), t === 3 ? k.tint('#dff1f7', 'sheer') : k.tint(k.c2 || '#2a1626', 'gem'));
 }
 const y0b = () => -.004;
 
@@ -557,7 +601,7 @@ class Doll {
       k.shaft = (t0, off) => both(S => this.add('shin' + S, limb(shinR, SHIN, q, t => off + .006 * (1 - t), t0, 1.02), k.M));
       f.f(k);
     }
-    for (const a of ['headwear', 'eyewear', 'neck', 'ears', 'bag', 'back']) if (look[a]) ACC[ITEM[look[a].id].g](kit(look[a], ITEM[look[a].id].fin));
+    for (const a of ['headwear', 'eyewear', 'neck', 'ears', 'wrist', 'bag', 'back']) if (look[a]) ACC[ITEM[look[a].id].g](kit(look[a], ITEM[look[a].id].fin));
     this.cloths = this.meshes.filter(m => m.geometry.userData.cloth); this.long = this.cloths.some(m => m.geometry.userData.cloth[m.geometry.userData.cloth.length - 2] < -.6);
     this.root.scale.setScalar(1);
   }
@@ -581,7 +625,7 @@ class Doll {
     }
     if (this.pose) {
       this.poseT += dt; const f = POSES[this.pose], q = f(this.poseT, this.t); for (const n in q) if (n === 'bob') bob = q.bob; else if (n === 'sway') sway = q.sway; else T[n] = q[n];
-      if (this.poseT > this.poseEnd || (v > .6 && !strut)) this.pose = null;
+      if (this.poseT > this.poseEnd || (v > .6 && !strut)) { if (this.pose === 'crawl') for (const n of ['armL', 'armR']) this.cur[n][0] = Math.atan2(Math.sin(this.cur[n][0]), Math.cos(this.cur[n][0])); this.pose = null; }
     }
     if (this.air) { T.legL[0] = -.5; T.shinL[0] = .9; T.legR[0] = .15; T.shinR[0] = .5; T.armL[2] = -.9; T.armR[2] = .9; }
     const k = 1 - Math.exp(-dt * (w > .3 && !this.pose ? 22 : 11)), j = this.j;
@@ -590,7 +634,7 @@ class Doll {
     // keep the lower foot on the ground
     const reach = s => THIGH * Math.cos(this.cur['leg' + s][0]) * Math.cos(this.cur['leg' + s][2]) + SHIN * Math.cos(this.cur['leg' + s][0] + this.cur['shin' + s][0]);
     j.body.position.set(this.hipX, Math.max(reach('L'), reach('R')) + ANK + this.lift + Math.max(0, this.bob), 0);
-    if (this.look.back && ITEM[this.look.back.id].g === 'wings') { const f = .35 + .22 * Math.sin(this.t * 3); j.wingL.rotation.y = -f; j.wingR.rotation.y = f; }
+    if (this.look.back && ['wings', 'butterfly'].includes(ITEM[this.look.back.id].g)) { const f = .35 + .22 * Math.sin(this.t * 3); j.wingL.rotation.y = -f; j.wingR.rotation.y = f; }
     if ((this.blink -= dt) < 0) { const shut = this.faceM.map === this.faces[1].t; this.faceM.map = this.faces[shut ? 0 : 1].t; this.blink = shut ? 2 + Math.random() * 4 : .12; }
     this.drapeCloth();
   }
@@ -627,6 +671,9 @@ const POSES = {
   clap: t => ({ armR: [-1.0, 0, .15], foreR: [-.9, 0, -.55 + .3 * Math.sin(t * 16)], armL: [-1.0, 0, -.15], foreL: [-.9, 0, .55 - .3 * Math.sin(t * 16)] }),
   drive: () => ({ legL: [-1.45, 0, -.08], legR: [-1.45, 0, .08], shinL: [1.0, 0, 0], shinR: [1.0, 0, 0], armL: [-1.05, 0, -.05], armR: [-1.05, 0, .05], foreL: [-.5, 0, .12], foreR: [-.5, 0, -.12], head: [-.04, 0, 0] }),
   sit: t => ({ legL: [-1.5, 0, -.07], legR: [-1.5, 0, .07], shinL: [1.45, 0, 0], shinR: [1.45, 0, 0], armL: [-.35, 0, -.1], armR: [-.35, 0, .1], foreL: [-.75, 0, .25], foreR: [-.75, 0, -.25], head: [0, .25 * Math.sin(t * .6), 0] }),
+  crawl: t => { const a = t * 5.2, s = Math.sin(t * 13); return { armR: [a - PI, 0, .12], armL: [a, 0, -.12], foreR: [-.25 - .35 * Math.max(0, -Math.cos(a)), 0, 0], foreL: [-.25 - .35 * Math.max(0, Math.cos(a)), 0, 0], legL: [.22 * s, 0, -.04], legR: [-.22 * s, 0, .04], shinL: [.25, 0, 0], shinR: [.25, 0, 0], footL: [.9, 0, 0], footR: [.9, 0, 0], head: [-.75, .35 * Math.sin(a), 0], body: [0, .22 * Math.sin(a), 0] }; },
+  tread: t => { const s = Math.sin(t * 3.4); return { armL: [-.55, 0, -.95 + .3 * s], armR: [-.55, 0, .95 - .3 * s], foreL: [-.5, 0, .3 * s], foreR: [-.5, 0, -.3 * s], legL: [-.35 + .4 * s, 0, -.14], legR: [-.35 - .4 * s, 0, .14], shinL: [.7 - .3 * s, 0, 0], shinR: [.7 + .3 * s, 0, 0], head: [-.12, .2 * Math.sin(t * .7), 0] }; },
+  leap: () => ({ armL: [-2.9, 0, -.12], armR: [-2.9, 0, .12], foreL: [-.1, 0, 0], foreR: [-.1, 0, 0], legL: [.06, 0, -.03], legR: [.06, 0, .03], footL: [.9, 0, 0], footR: [.9, 0, 0], head: [.1, 0, 0] }),
   soak: t => ({ legL: [-1.5, 0, -.05], legR: [-1.5, 0, .05], shinL: [.1, 0, 0], shinR: [.1, 0, 0], armL: [-.5, 0, -.5], armR: [-.5, 0, .5], foreL: [-.5, 0, .2], foreR: [-.5, 0, -.2], head: [-.08, .2 * Math.sin(t * .5), 0] }),
   lie: () => ({ armL: [0, 0, -.45], armR: [0, 0, .45], foreL: [-.2, 0, .5], foreR: [-.2, 0, -.5], legL: [0, 0, -.06], legR: [0, 0, .06], head: [.06, 0, 0] }),
   keys: t => ({ legL: [-1.5, 0, -.07], legR: [-1.5, 0, .07], shinL: [1.45, 0, 0], shinR: [1.45, 0, 0], armL: [-.75, 0, -.12], armR: [-.75, 0, .12], foreL: [-.7 + .12 * Math.sin(t * 9), 0, .1], foreR: [-.7 + .12 * Math.cos(t * 7), 0, -.1], head: [.12, .1 * Math.sin(t * 1.3), .06 * Math.sin(t * 2)] })

@@ -11,9 +11,9 @@ const DESIGNS = [
   { n: 'Movie Night', hint: 'A big screen, big cushions and low lights', cs: ['#1f2a63', '#7a3fb0', '#e3372e', '#ffc93d'], want: { tv: 3, sofa: 2, bean: 2, lamp: 1.5, lights: 1.5, rugb: 1, coffee: 1, armchair: 1, cake: 1, art1: 1, teddy: 1 }, walls: ['wine', 'coral', 'lilac', 'sky'], floors: ['carpet', 'walnut', 'oak'] }
 ];
 const CONTESTS = [
-  { n: 'Open House', fee: 0, fame: 0, cash: 6000, q: .35, prize: [260, 170, 110, 60], d: 'Free entry. A $6,000 budget.' },
-  { n: 'Best on the Block', fee: 80, fame: 12, cash: 9000, q: .6, prize: [700, 380, 200, 80], d: 'Neighbours with taste. A $9,000 budget.' },
-  { n: 'Dream Home Cup', fee: 250, fame: 30, cash: 16000, q: .85, prize: [2200, 1100, 550, 150], d: 'Only showpieces will do. A $16,000 budget.' }
+  { n: 'Open House', fee: 0, fame: 0, cash: 2400, q: .35, prize: [260, 170, 110, 60], d: 'Free entry. A $2,400 budget.' },
+  { n: 'Best on the Block', fee: 80, fame: 12, cash: 3600, q: .6, prize: [700, 380, 200, 80], d: 'Neighbours with taste. A $3,600 budget.' },
+  { n: 'Dream Home Cup', fee: 250, fame: 30, cash: 6000, q: .85, prize: [2200, 1100, 550, 150], d: 'Only showpieces will do. A $6,000 budget.' }
 ];
 const zoneOf = q => q.z < -.4 ? q.x < -3 ? 'bed' : q.x > 3 ? 'kitchen' : 'living' : 'living';
 // Every part comes out between 0 and 1. The first of each thing on theme counts in full, a second and third count a little
