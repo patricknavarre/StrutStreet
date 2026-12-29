@@ -23,6 +23,7 @@ To host it, deploy the folder as a static site.
 | `index.html` | Page layout and styles, including the on-screen controller |
 | `game.js` | Player, camera, styling studio, runway shows, mini-games, input and saving |
 | `doll.js` | The 3D characters: bodies, faces, makeup, hair, clothes, poses and walking |
+| `fx.js` | The finish: glow, soft contact shadows, colour grade, surface patterns, sky and grass |
 | `world.js` | The town, the styling studio and the runway hall |
 | `data.js` | Clothes, prices, colours, themes, shows and judging |
 | `estate.js` | The house, the cars and the pets |
@@ -32,7 +33,7 @@ To host it, deploy the folder as a static site.
 | `audio.js` | Soundtrack player and synthesised sound effects |
 | `music/` | The soundtrack, as MP3s |
 
-The scripts are plain globals and load in this order: `doll.js`, `data.js`, `world.js`, `estate.js`, `decor.js`, `rooms.js`, `audio.js`, `net.js`, `game.js`.
+The scripts are plain globals and load in this order: `doll.js`, `data.js`, `fx.js`, `world.js`, `estate.js`, `decor.js`, `rooms.js`, `audio.js`, `net.js`, `game.js`.
 
 To change prices, prizes or themes, edit `ITEM`, `SHOWS` and `THEMES` in `data.js`.
 
@@ -116,3 +117,7 @@ Phones and tablets get an on-screen controller. iPhone browsers don't allow full
 ## Saving
 
 Progress is kept in the browser's `localStorage`. When the game runs as a Claude artifact it also saves to the player's private cloud storage; anywhere else that part switches itself off.
+
+## Graphics
+
+`fx.js` draws each frame in high dynamic range, then adds contact shadows, glow and a colour grade. Each place has its own settings in `LOOK`. **Menu, Graphics** offers Auto, High and Fast. Auto steps down by itself when a device is slow, and browsers without the needed features get the plain picture. Surface patterns such as siding, planks, stone and leaves are made in the shader, so there are no texture files to load.

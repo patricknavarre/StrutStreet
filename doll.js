@@ -151,7 +151,7 @@ function cloth(c, p = 'solid', c2, fin = 'cloth') {
   const o = Object.assign({ side: THREE.DoubleSide, envMapIntensity: f.metalness > .3 ? .85 : f.roughness < .5 ? .35 : .14 }, f);
   if (PATTERNS[p]) o.map = texCache[c + p + c2] = texCache[c + p + c2] || canvasTex(256, 256, (x, s) => { x.fillStyle = c; x.fillRect(0, 0, s, s); PATTERNS[p](x, s, c, c2); });
   else o.color = C(c);
-  return matCache[k] = new THREE.MeshStandardMaterial(o);
+  return matCache[k] = FX.as(new THREE.MeshStandardMaterial(o), 'RIM', '.5');
 }
 function hairMat(c) {
   const k = 'hair' + c; if (matCache[k]) return matCache[k];
@@ -159,9 +159,9 @@ function hairMat(c) {
     x.fillStyle = c; x.fillRect(0, 0, w, h); const r = rnd(11);
     for (let i = 0; i < 90; i++) { x.fillStyle = r() > .45 ? 'rgba(255,240,225,.13)' : 'rgba(20,0,20,.16)'; x.fillRect(r() * w, 0, 1 + r() * 5, h); }
   });
-  return matCache[k] = new THREE.MeshStandardMaterial({ map, roughness: .46, metalness: .05, envMapIntensity: .22, side: THREE.DoubleSide });
+  return matCache[k] = FX.as(new THREE.MeshStandardMaterial({ map, roughness: .38, metalness: .05, envMapIntensity: .34, side: THREE.DoubleSide }), 'RIM', '.9');
 }
-const skinMat = c => matCache['skin' + c] = matCache['skin' + c] || new THREE.MeshStandardMaterial({ color: C(c), roughness: .62, envMapIntensity: .12, side: THREE.DoubleSide });
+const skinMat = c => matCache['skin' + c] = matCache['skin' + c] || FX.as(new THREE.MeshStandardMaterial({ color: C(c), roughness: .5, envMapIntensity: .2, side: THREE.DoubleSide }), 'RIM', '.6');
 
 /* ---------- body ---------- */
 const HIP = .98, THIGH = .46, SHIN = .44, ANK = .08, UP = .27, FORE = .25, SHY = .412, SKULL = .705;
@@ -522,7 +522,7 @@ class Doll {
     this.meshes = []; this.t = Math.random() * 20; this.phase = Math.random() * 6; this.speed = 0; this.pose = null; this.lift = 0; this.blink = 2 + Math.random() * 4;
     this.cur = {}; for (const n of JOINTS) this.cur[n] = [0, 0, 0]; this.bob = 0; this.hipX = 0;
     const S = this.hi ? 1024 : 512; this.faces = [0, 1].map(() => { const c = document.createElement('canvas'); c.width = c.height = S; const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; t.anisotropy = 8; return { c, t }; });
-    this.faceM = new THREE.MeshStandardMaterial({ map: this.faces[0].t, transparent: true, roughness: .5, envMapIntensity: .15, polygonOffset: true, polygonOffsetFactor: -2 });
+    this.faceM = FX.as(new THREE.MeshStandardMaterial({ map: this.faces[0].t, transparent: true, roughness: .5, envMapIntensity: .15, polygonOffset: true, polygonOffsetFactor: -2 }), 'RIM', '0.');
     this.apply(look);
   }
   add(part, geo, mat) { const m = new THREE.Mesh(geo, mat); m.castShadow = !mat.transparent; m.receiveShadow = true; this.j[part].add(m); this.meshes.push(m); return m; }
