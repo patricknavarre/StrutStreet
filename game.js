@@ -1059,19 +1059,26 @@ const vp = { a: [0, 0, 0, 0], b: [], tap: [], run: false, on: false };
 <div class="fc">${B(3, 'u', '△<small>Places</small>', 'Triangle, places')}${B(2, 'le', '□<small>Cheer</small>', 'Square, cheer')}${B(1, 'ri', '○<small>Twirl</small>', 'Circle, twirl')}${B(0, 'd', '✕<small id="vx">Jump</small>', 'Cross, jump or go in')}</div>
 <div class="mid">${B(8, '', 'Create<small>Sound</small>', 'Create, sound on or off')}${B(9, '', 'Options<small>Menu</small>', 'Options, menu')}</div>`;
 }
-function vpClear() { vp.a = [0, 0, 0, 0]; vp.b = []; vp.tap = []; vp.run = false; document.querySelectorAll('#vp .st i').forEach(i => i.style.transform = ''); document.querySelectorAll('#vp .dn').forEach(b => b.classList.remove('dn')); }
-$('vp').addEventListener('contextmenu', e => e.preventDefault());
-for (const t of ['touchstart', 'touchend']) $('vp').addEventListener(t, e => { if (e.cancelable) e.preventDefault(); }, { passive: false }); // stops the same tap from also clicking whatever opens underneath
-for (const b of document.querySelectorAll('#vp [data-b]')) {
-  const i = +b.dataset.b, up = () => { vp.b[i] = false; b.classList.remove('dn'); };
-  b.addEventListener('pointerdown', e => { e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch (x) { } vp.b[i] = vp.tap[i] = true; b.classList.add('dn'); });
-  b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up);
+// Each control remembers the finger holding it. A phone can swallow the message that a finger lifted (a swipe from the edge, a call, a screen opening),
+// so whenever anything is touched the list of fingers really on the glass is checked, and a control whose finger has gone lets go
+const ctl = [];
+function vpClear() { for (const c of ctl) c.drop(); vp.a = [0, 0, 0, 0]; vp.b = []; vp.tap = []; vp.run = false; }
+const TOUCHEV = 'ontouchstart' in window, NOPAS = { passive: false };
+function control(el, down, move, up) {
+  let id = null; const c = { get id() { return id; }, drop() { if (id === null) return; id = null; up(); }, take(k, p) { if (id !== null) return; id = k; down(p); }, slide(k, p) { if (id === k && move) move(p); } }; ctl.push(c);
+  if (TOUCHEV) { el.addEventListener('touchstart', e => { const t = e.changedTouches[0]; c.take(t.identifier, t); }, NOPAS); el.addEventListener('touchmove', e => { for (const t of e.changedTouches) c.slide(t.identifier, t); }, NOPAS); for (const n of ['touchend', 'touchcancel']) el.addEventListener(n, e => { for (const t of e.changedTouches) if (t.identifier === id) c.drop(); }); }
+  el.addEventListener('pointerdown', e => { if (TOUCHEV && e.pointerType === 'touch') return; e.preventDefault(); try { el.setPointerCapture(e.pointerId); } catch (x) { } c.drop(); c.take('p' + e.pointerId, e); }); el.addEventListener('pointermove', e => c.slide('p' + e.pointerId, e)); for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(n, e => { if (id === 'p' + e.pointerId) c.drop(); });
 }
+const fingers = e => { const on = new Set([...e.touches].map(t => t.identifier)); for (const c of ctl) if (typeof c.id === 'number' && !on.has(c.id)) c.drop(); if (!e.touches.length && e.type !== 'touchstart') { ptr.clear(); pinch = 0; drag = null; } };
+for (const n of ['touchstart', 'touchmove', 'touchend', 'touchcancel']) document.addEventListener(n, fingers, { capture: true, passive: true });
+document.addEventListener('visibilitychange', () => { vpClear(); ptr.clear(); drag = null; }); addEventListener('pagehide', vpClear); addEventListener('orientationchange', vpClear);
+$('vp').addEventListener('contextmenu', e => e.preventDefault());
+for (const t of ['touchstart', 'touchmove', 'touchend']) $('vp').addEventListener(t, e => { if (e.cancelable) e.preventDefault(); }, NOPAS); // stops the same tap from also clicking whatever opens underneath, and the page from sliding
+for (const b of document.querySelectorAll('#vp [data-b]')) { const i = +b.dataset.b; control(b, () => { vp.b[i] = vp.tap[i] = true; b.classList.add('dn'); }, null, () => { vp.b[i] = false; b.classList.remove('dn'); }); }
 for (const s of document.querySelectorAll('#vp .st')) { // analog: the further you push, the faster you go
-  const n = +s.dataset.s, dot = s.firstElementChild; let id = null;
-  const go = e => { const q = s.getBoundingClientRect(), R = q.width * .36; let x = (e.clientX - q.left - q.width / 2) / R, y = (e.clientY - q.top - q.height / 2) / R; const m = Math.hypot(x, y); if (!n) { vp.run = m > 1.02; s.classList.toggle('dn', vp.run); } if (m > 1) { x /= m; y /= m; } vp.a[n] = x; vp.a[n + 1] = y; dot.style.transform = `translate(${x * R}px,${y * R}px)`; };
-  s.addEventListener('pointerdown', e => { if (id !== null) return; e.preventDefault(); id = e.pointerId; try { s.setPointerCapture(id); } catch (x) { } go(e); }); s.addEventListener('pointermove', e => { if (e.pointerId === id) go(e); });
-  const up = e => { if (e.pointerId !== id) return; id = null; vp.a[n] = vp.a[n + 1] = 0; if (!n) vp.run = false; s.classList.remove('dn'); dot.style.transform = ''; }; s.addEventListener('pointerup', up); s.addEventListener('pointercancel', up); s.addEventListener('lostpointercapture', up);
+  const n = +s.dataset.s, dot = s.firstElementChild;
+  const go = e => { const q = s.getBoundingClientRect(), R = q.width * .36; if (!R) return; let x = (e.clientX - q.left - q.width / 2) / R, y = (e.clientY - q.top - q.height / 2) / R; const m = Math.hypot(x, y); if (!n) { vp.run = m > 1.02; s.classList.toggle('dn', vp.run); } if (m > 1) { x /= m; y /= m; } vp.a[n] = x; vp.a[n + 1] = y; dot.style.transform = `translate(${x * R}px,${y * R}px)`; };
+  control(s, go, go, () => { vp.a[n] = vp.a[n + 1] = 0; if (!n) vp.run = false; s.classList.remove('dn'); dot.style.transform = ''; });
 }
 const caps = [[0, 'Jump', 'Horn'], [1, 'Twirl', 'Get out'], [2, 'Cheer', 'Horn'], [6, 'Centre', 'Brake'], [7, 'Run', 'Gas']]; caps.now = false;
 function pollTouch(dt) {
