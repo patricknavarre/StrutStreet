@@ -27,23 +27,24 @@ To host it, deploy the folder as a static site.
 | `data.js` | Clothes, prices, colours, themes, shows and judging |
 | `estate.js` | The house, the cars and the pets |
 | `decor.js` | The rooms inside the house, the furniture, wallpaper and floors |
+| `rooms.js` | Decorating contests: the themes, the judging, and packing a house to send to friends |
 | `net.js` | Rooms and connections for playing with friends |
 | `audio.js` | Soundtrack player and synthesised sound effects |
 | `music/` | The soundtrack, as MP3s |
 
-The scripts are plain globals and load in this order: `doll.js`, `data.js`, `world.js`, `estate.js`, `decor.js`, `audio.js`, `net.js`, `game.js`.
+The scripts are plain globals and load in this order: `doll.js`, `data.js`, `world.js`, `estate.js`, `decor.js`, `rooms.js`, `audio.js`, `net.js`, `game.js`.
 
 To change prices, prizes or themes, edit `ITEM`, `SHOWS` and `THEMES` in `data.js`.
 
 ## Music
 
-The soundtrack is by backroomsociety: Tech Closer, Flat Tire, Leave the Lights On, Last Echo and Still Here. All run at approximately 122 to 124 BPM.
+The soundtrack is by backroomsociety: Tech Closer, Flat Tire, Leave the Lights On, Last Echo, Still Here, Runway Ready and Runway Ready 2. Bouncy Bedtime and Fuzzy Memories play only on the record player in the house.
 
 Every runway show starts its track from the beginning. On Mix, each show gets the next track; players can also pick one track in the menu. Beat Strut keeps a synthesised beat because its steps are timed to it.
 
 In town the music comes from four speakers on the lampposts (`SPEAKERS` in `world.js`), positioned in 3D with Web Audio. The menu can switch that to the same volume everywhere, or off.
 
-To add a track, put the MP3 in `music/` and add a line to `TRACKS` in `audio.js`.
+To add a track, put the MP3 in `music/` and add a line to `TRACKS` in `audio.js`. A third entry, `'house'`, keeps a song for the record player.
 
 ## The house on Maple Lane
 
@@ -67,6 +68,14 @@ The front door opens into a living room, a bedroom, a kitchen and a closet. Pres
 Some things do something: the record player chooses the music, the piano plays, the trophy shelf and photo wall fill up with wins, mannequins wear your looks, the tank holds your axolotl, and other pets sleep in pet beds.
 
 Furniture is listed in `DECOR` in `decor.js`, with wallpaper in `WALLS` and floors in `FLOORS`. A house holds up to 120 things (`DECOR_MAX`).
+
+### House parties
+
+Press **Party** inside your house. With friends in your room, each gets an invitation; they can look around, sit down, change the record and dance, and only you can move the furniture. Dancing together fills the mood bar and pays everyone. On your own, neighbours come round for two and a half minutes and ask for songs, dances and company. Saying yes earns tips.
+
+## Room Rumble
+
+The purple shop on the west side of the square runs decorating contests. You get a bare house, a theme and a budget that isn't your own money, then tour three rivals' houses. You don't need to own a house. Friends can enter one together from the room panel. Out of 100, furniture that suits the theme counts 40, colours 18, walls and floors 14, using every room 16, and finishing touches 12. Themes are in `DESIGNS` in `rooms.js`.
 
 | Driving | Keyboard | PS5 or on-screen controller |
 |---|---|---|

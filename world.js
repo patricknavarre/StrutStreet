@@ -25,6 +25,7 @@ const PLACES = [
   { id: 'dash', n: 'Coin Dash', x: -18.5, z: 18, c: '#ffc93d', w: 7, h: 4, act: 'Play Coin Dash' },
   { id: 'copy', n: 'Copycat Studio', x: 0, z: 26, c: '#b7e07a', w: 9, h: 5, act: 'Play Copycat' },
   { id: 'beat', n: 'Beat Booth', x: 18.5, z: 18, c: '#ff8a5c', w: 7, h: 4, act: 'Play Beat Strut' },
+  { id: 'design', n: 'Room Rumble', x: -26.2, z: 11.5, c: '#b79be8', w: 6, h: 4.2, act: 'Enter a decorating contest' },
   { id: 'home', gate: true, n: 'Maple Lane', x: 26.2, z: 11, get act() { return OWN_HOME ? 'Go home' : 'See the house for sale'; } }
 ];
 const SPEAKERS = []; // where the town's speakers hang: x, y, z

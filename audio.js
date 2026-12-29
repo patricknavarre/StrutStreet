@@ -1,15 +1,17 @@
 // audio.js: the soundtrack (real tracks, in music/) plus synthesised sound effects.
+// A third entry marks a song for the house: only the record player plays it, never a show or the town.
 // Every runway show restarts its track from the top. Beat Strut keeps its own synth beat, because its steps are timed to it.
-const TRACKS = [['Tech Closer', 'tech-closer'], ['Flat Tire', 'flat-tire'], ['Leave the Lights On', 'leave-the-lights-on'], ['Last Echo', 'last-echo'], ['Still Here', 'still-here']];
+const TRACKS = [['Tech Closer', 'tech-closer'], ['Flat Tire', 'flat-tire'], ['Leave the Lights On', 'leave-the-lights-on'], ['Last Echo', 'last-echo'], ['Still Here', 'still-here'], ['Runway Ready', 'runway-ready'], ['Runway Ready 2', 'runway-ready-2'], ['Bouncy Bedtime', 'bouncy-bedtime', 'house'], ['Fuzzy Memories', 'fuzzy-memories', 'house']];
 const Snd = {
   on: true, ctx: null, kind: null, bpm: 108, cur: 0, pin: false, held: false, dead: false, ready: false, urls: [], tok: 0, fails: 0,
+  fair(i) { i %= TRACKS.length; while (TRACKS[i][2]) i = (i + 1) % TRACKS.length; return i; }, // the first song from i on that isn't kept for the house
   // one <audio> element, first played inside a tap so phones allow it from then on
   openDeck() {
     const a = this.el = new Audio(); a.preload = 'auto'; a.src = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA='; const p = a.play(); if (p) p.catch(() => { });
     this.deck = this.ctx.createGain(); this.deck.gain.value = .5; this.ctx.createMediaElementSource(a).connect(this.deck); this.near = this.ctx.createGain(); this.pa = this.ctx.createGain(); this.pa.gain.value = 0; this.deck.connect(this.near); this.near.connect(this.out); this.deck.connect(this.pa); this.rig();
-    a.addEventListener('ended', () => { if (this.ready) this.song(this.pin ? this.cur : this.cur + 1); });
+    a.addEventListener('ended', () => { if (this.ready) this.song(this.pin || this.kind === 'show' || this.disc === this.cur && this.kind === 'inside' ? this.cur : this.fair(this.cur + 1)); });
     document.addEventListener('visibilitychange', () => { if (document.hidden) a.pause(); else this.roll(); });
-    if (!this.pin) this.cur = Math.floor(Math.random() * TRACKS.length); this.song(this.cur);
+    if (!this.pin) this.cur = this.fair(Math.floor(Math.random() * TRACKS.length)); this.song(this.cur);
   },
   // The town's speakers: one feed, tuned like an outdoor PA, sent to a 3D-positioned source at each speaker, with a little plaza echo
   rig() {
@@ -38,7 +40,7 @@ const Snd = {
   async song(i) { // load a track whole, then play it from the start
     i = this.cur = i % TRACKS.length; const my = ++this.tok; this.ready = false;
     try { if (!this.urls[i]) { const r = await fetch('music/' + TRACKS[i][1] + '.mp3'); if (!r.ok) throw 0; this.urls[i] = URL.createObjectURL(new Blob([await r.arrayBuffer()], { type: 'audio/mpeg' })); } }
-    catch (e) { if (my !== this.tok) return; if (++this.fails >= TRACKS.length) this.dead = true; else this.song(i + 1); return; } // no tracks at all: the synth takes over
+    catch (e) { if (my !== this.tok) return; if (++this.fails >= TRACKS.length) this.dead = true; else this.song(this.fair(i + 1)); return; } // no tracks at all: the synth takes over
     if (my !== this.tok) return; this.fails = 0; this.el.src = this.urls[i]; this.ready = true; this.roll();
   },
   roll() { if (this.ready && this.kind && this.kind !== 'beat' && !this.held && !document.hidden && this.el.paused) { const p = this.el.play(); if (p) p.catch(() => { }); } },
@@ -53,7 +55,8 @@ const Snd = {
     if (!this.ctx) return; const from = this.kind; this.kind = kind;
     if (this.el) {
       this.route(); // full volume on the runway
-      if (kind === 'beat') this.el.pause(); else if (from === 'show' && kind !== 'show' && !this.pin) this.song(this.cur + 1); // a new track for the next show
+      if (kind === 'beat') this.el.pause(); else if (from === 'show' && kind !== 'show' && !this.pin) this.song(this.fair(this.cur + 1)); // a new track for the next show
+      else if (TRACKS[this.cur][2] && kind !== 'inside' && kind !== 'studio') this.song(this.fair(this.cur)); // house songs stay in the house
       else { if (kind === 'show' && this.ready) this.el.currentTime = 0; this.roll(); }
     }
     this.bpm = bpm || { town: 96, studio: 88, show: 118, beat: 118 }[kind] || 100; this.step = 0; this.t = this.ctx.currentTime + .1; this.t0 = this.t; },

@@ -2,7 +2,7 @@
 // One player opens a room and shares a link. Browsers connect directly (WebRTC through PeerJS, whose free public server only introduces them).
 // The player who opened the room passes messages between the others and keeps shows in step.
 const Net = (() => {
-  const HOME = 'https://patricknavarre.github.io/StrutStreet/', PRE = 'strutstreet-', PROTO = 1, MAX = 4;
+  const HOME = 'https://patricknavarre.github.io/StrutStreet/', PRE = 'strutstreet-', PROTO = 2, MAX = 4;
   const qs = new URLSearchParams(location.search), ok = !window.claude && /^http/.test(location.protocol);
   const local = /^(localhost|127\.)/.test(location.hostname) && /broker=(\d+)/.exec(location.hash);
   const N = { ok, HOME, MAX, on: false, host: false, id: 0, code: '', busy: 0, players: new Map(), hello: () => ({}), onMsg() { }, onChange() { }, onLost() { }, onStatus() { }, onJoin() { }, onLeave() { }, askRoom: '', askHost: qs.has('host') };
@@ -27,7 +27,7 @@ const Net = (() => {
   }
   const put = (c, m) => { if (c && c.open) try { c.send(m); } catch (e) { } };
   // Everyone else gets m. Guests send to the host, who passes on the kinds that everyone needs
-  const SHARED = new Set(['p', 'e', 'l', 'n', 'rd', 'ps', 'out']);
+  const SHARED = new Set(['p', 'e', 'l', 'n', 'rd', 'ps', 'out', 'pa', 'pb', 'pz', 'pr']);
   N.send = m => { if (!N.on) return; if (N.host) for (const l of links.values()) put(l.c, { ...m, f: 0 }); else put(up, m); };
   const add = (id, h) => { const p = { id, n: name(h && h.n), look: cleanLook(h && h.look), ready: false }; N.players.set(id, p); return p; };
   function gone(id) { const l = links.get(id), p = N.players.get(id); if (!l) return; links.delete(id); N.players.delete(id); try { l.c.close(); } catch (e) { } for (const q of links.values()) put(q.c, { k: 'gone', f: 0, id }); N.onLeave(p); N.onChange(); }
