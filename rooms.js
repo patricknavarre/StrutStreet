@@ -32,5 +32,5 @@ function scoreRoom(h, th) {
 // Out of 100: furniture 40, colours 18, walls and floors 14, all rooms used 16, finishing touches 12
 const roomScore = s => s.style * 40 + s.colour * 18 + s.fin * 14 + s.used * 16 + s.touch * 12;
 // A house as a short list, so it fits in one message. looks: how many mannequin outfits may come along
-const packHome = (h, looks = 4) => ({ i: h.items.filter(q => q.p).map(q => { const a = [q.k, +q.x.toFixed(2), +q.z.toFixed(2), +q.y.toFixed(2), +q.r.toFixed(3), q.s, q.c]; if (q.l && looks-- > 0) a.push(q.l); return a; }), f: h.fin, r: h.rec, p: h.pets, a: h.pal });
-const openHome = m => { m = m && typeof m === 'object' ? m : {}; return { own: true, items: (Array.isArray(m.i) ? m.i : []).slice(0, DECOR_MAX).filter(Array.isArray).map(([k, x, z, y, r, s, c, l]) => ({ k, x, z, y, r, s, c, l, p: 1 })), fin: m.f, rec: m.r, pets: m.p, pal: m.a }; };
+const packHome = (h, looks = 4) => ({ i: h.items.filter(q => q.p).map(q => { const a = [q.k, +q.x.toFixed(2), +q.z.toFixed(2), +q.y.toFixed(2), +q.r.toFixed(3), q.s + (q.f ? 4 : 0), q.c]; if (q.l && looks-- > 0) a.push(q.l); return a; }), f: h.fin, r: h.rec, p: h.pets, a: h.pal });
+const openHome = m => { m = m && typeof m === 'object' ? m : {}; return { own: true, items: (Array.isArray(m.i) ? m.i : []).slice(0, DECOR_MAX).filter(Array.isArray).map(([k, x, z, y, r, s, c, l]) => ({ k, x, z, y, r, s: (s | 0) % 4, f: s > 3 ? 1 : 0, c, l, p: 1 })), fin: m.f, rec: m.r, pets: m.p, pal: m.a }; };

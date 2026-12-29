@@ -13,8 +13,8 @@ const cleanHome = h => { // only cars and pets that exist
   o.own = !!h.own; if (Array.isArray(h.cars)) o.cars = o.cars.map((_, i) => h.cars[i] && has(CARS, h.cars[i].k) ? { k: h.cars[i].k, c: hex(h.cars[i].c, CARS[h.cars[i].k].c) } : null);
   if (Array.isArray(h.pets)) o.pets = h.pets.filter(p => p && has(PETS, p.k)).slice(0, PEN_MAX).map(p => ({ k: p.k, c: hex(p.c, PETS[p.k].c), n: String(p.n || PETS[p.k].n).slice(0, 14) })); o.pal = o.pets[h.pal] ? h.pal | 0 : -1;
   const num = (v, a, b) => Number.isFinite(+v) ? clamp(+v, a, b) : 0;
-  if (Array.isArray(h.items)) o.items = h.items.filter(q => q && has(DECOR, q.k)).slice(0, DECOR_MAX).map((q, i) => { const t = { i, k: q.k, p: q.p ? 1 : 0, x: num(q.x, -9, 9), z: num(q.z, -6.5, 6.5), y: num(q.y, 0, 3.2), r: num(q.r, -50, 50), s: num(q.s, 0, 3) | 0, c: hex(q.c, DECOR[q.k].c) }; if (q.l) t.l = cleanLook(q.l); return t; });
-  if (h.fin && typeof h.fin === 'object') for (const k in ROOMS) { const f = h.fin[k]; if (f) o.fin[k] = { w: has(WALLS, f.w) ? f.w : 'cream', f: has(FLOORS, f.f) ? f.f : 'oak' }; }
+  if (Array.isArray(h.items)) o.items = h.items.filter(q => q && has(DECOR, q.k)).slice(0, DECOR_MAX).map((q, i) => { const t = { i, k: q.k, p: q.p ? 1 : 0, x: num(q.x, -9, 9), z: num(q.z, -6.5, 6.5), y: num(q.y, 0, 3.2), r: num(q.r, -50, 50), s: num(q.s, 0, 3) | 0, f: q.f ? 1 : 0, c: hex(q.c, DECOR[q.k].c) }; if (q.l) t.l = cleanLook(q.l); return t; });
+  if (h.fin && typeof h.fin === 'object') for (const k in ALLROOMS) { const f = h.fin[k]; if (f) o.fin[k] = { w: has(WALLS, f.w) ? f.w : 'cream', f: has(FLOORS, f.f) ? f.f : 'oak' }; }
   if (Array.isArray(h.fown)) o.fown = h.fown.filter(f => typeof f === 'string' && (has(WALLS, f.slice(2)) || has(FLOORS, f.slice(2)))); o.rec = TRACKS[h.rec] ? h.rec | 0 : -1; o.gift = !!h.gift; return o;
 };
 const valid = o => { if (!o || typeof o !== 'object' || !o.look) return null; const n = Object.assign(fresh(), o), fix = L => { const f = freshLook(), q = Object.assign(f, L, { mk: Object.assign(f.mk, L.mk) }); for (const s of CLOTHES.concat(ACCS)) if (q[s] && !ITEM[q[s].id]) q[s] = null; if (!HAIR[q.hair]) q.hair = 'straight'; if (!q.dress && !q.top) q.top = wear('tee'); if (!q.dress && !q.bottom) q.bottom = wear('jeans'); return q; }; n.look = fix(n.look); n.saves = [0, 1, 2].map(i => n.saves && n.saves[i] ? fix(n.saves[i]) : null); n.money = Math.max(0, +n.money || 0); n.fame = Math.max(0, +n.fame || 0); n.song = TRACKS[n.song] && !TRACKS[n.song][2] ? n.song : -1; if (!['speakers', 'all', 'off'].includes(n.place)) n.place = 'speakers'; n.name = String(n.name).slice(0, 16); n.home = cleanHome(n.home); n.rooms = Math.max(0, n.rooms | 0); if (!['auto', 'high', 'fast'].includes(n.gfx)) n.gfx = 'auto'; n.snaps = (Array.isArray(n.snaps) ? n.snaps : []).slice(0, 6).filter(q => q && q.l).map(q => ({ l: cleanLook(q.l), th: String(q.th).slice(0, 24) })); return n; };
@@ -65,6 +65,7 @@ const keys = {}, P = { x: 0, z: 9, a: PI, vy: 0, y: 0 }, orbit = { a: 0, p: .24,
 let solid = BLOCKS, yard = null; // what is solid here, and the edges of a square world
 const roam = () => mode === 'town' || mode === 'dash' || mode === 'home' || mode === 'inside';
 function collide(o, r = .3) {
+  if (o === P && P.climb) return;
   for (const b of solid) {
     const dx = o.x - b.x, dz = o.z - b.z;
     if (b.r) { const d = Math.hypot(dx, dz), m = b.r + r; if (d < m && d > 0) { o.x = b.x + dx / d * m; o.z = b.z + dz / d * m; } continue; }
@@ -95,10 +96,10 @@ function walk(dt) {
   const u = scene.userData.sun; if (!u) return; u.target.position.set(P.x, 0, P.z); u.position.set(P.x + 13, 24, P.z + 15);
 }
 function followCam(dt) {
-  const hy = 1.45 + P.y * .5, cx = Math.sin(orbit.a) * Math.cos(orbit.p), cz = Math.cos(orbit.a) * Math.cos(orbit.p); let d = orbit.d;
+  const hy = 1.45 + P.y * (P.climb ? .95 : .5), cx = Math.sin(orbit.a) * Math.cos(orbit.p), cz = Math.cos(orbit.a) * Math.cos(orbit.p); let d = orbit.d;
   for (let q = .8; q < orbit.d; q += .3) if (inBlock(P.x + cx * q, P.z + cz * q)) { d = Math.max(1.4, q - .3); break; }
   followCam.d = d < followCam.d ? d : lerp(followCam.d, d, 1 - Math.exp(-dt * 4));
-  cam.position.set(P.x + cx * followCam.d, Math.min(mode === 'inside' ? 2.95 : 99, hy + Math.sin(orbit.p) * followCam.d), P.z + cz * followCam.d); cam.lookAt(P.x, hy, P.z);
+  cam.position.set(P.x + cx * followCam.d, Math.min(mode === 'inside' ? 2.95 + (P.climb ? Math.max(0, P.y) + .6 : 0) : 99, hy + Math.sin(orbit.p) * followCam.d), P.z + cz * followCam.d); cam.lookAt(P.x, hy, P.z);
 }
 followCam.d = 5.4;
 const LINES = ['Love your shoes. Truly.', 'The Runway Hall is up the red carpet.', 'Sequins count double in my heart.', 'Judges adore it when colours match the theme.', 'I spent it all on hats. No regrets.', 'Coin Dash is great for quick cash.', 'Finish your makeup before a show. Trust me.', 'Mix up your poses on the runway!', 'That hair? Iconic.', 'Two or three colours. That is the secret.', 'Extras push your score up. Try earrings.', 'I practise my strut at the Beat Booth.'];
@@ -378,7 +379,7 @@ Net.onStatus = t => { if (!$('nS')) modal('<h2>Play with friends</h2><p id="nS">
 Net.onLost = (t, code) => { const busy = FS || mode === 'show'; FS = null; if (busy) toTown(); modal(`<h2>Play with friends</h2><p id="nL"></p><div class="row">${code ? `<button class="go" data-net="join" data-v="${esc(code)}">Try again</button>` : ''}<button ${code ? '' : 'class="go"'} data-x>OK</button></div>`); $('nL').textContent = t; };
 Net.onMsg = (f, m, p) => {
   const q = pals.get(f), k = m.k;
-  if (k === 'p' && q) { const first = !q.in; Object.assign(q, { tx: nums(m.x, -31, 31), tz: nums(m.z, -31, 31), ty: nums(m.y, 0, 3), ta: nums(m.a, -1e4, 1e4), v: nums(m.v, 0, 7), in: m.i | 0, w: m.w | 0, s: Array.isArray(m.s) ? m.s.slice(0, 5).map(v => nums(v, -40, 40)) : null }); palPet(q, m.t, m.tc); if (first && q.in) { q.x = q.tx; q.z = q.tz; q.a = q.ta; } }
+  if (k === 'p' && q) { const first = !q.in; Object.assign(q, { tx: nums(m.x, -31, 31), tz: nums(m.z, -31, 31), ty: nums(m.y, -3.2, 3.2), ta: nums(m.a, -1e4, 1e4), v: nums(m.v, 0, 7), in: m.i | 0, w: m.w | 0, fl: m.fl ? 1 : 0, s: Array.isArray(m.s) ? m.s.slice(0, 5).map(v => nums(v, -40, 40)) : null }); palPet(q, m.t, m.tc); if (first && q.in) { q.x = q.tx; q.z = q.tz; q.a = q.ta; } }
   if (k === 'e' && q && isPose(m.e)) q.doll.play(m.e, m.e === 'dance' ? 7 : 2.6); if (k === 'l' && q) q.doll.apply(p.look); if (k === 'n' && q) q.tag.textContent = p.n;
   if (k === 'start' && Net.host) callShow(m.r); partyMsg(f, m, p); if (k === 'out' && FS) FS.out.add(f);
   if (k === 'ps' && FS && FS.line && act && FS.line[FS.at] && FS.line[FS.at].id === f && POSEB[m.p]) { act.d.play(POSEB[m.p][0], 1.5); Snd.fx('shutter'); }
@@ -464,9 +465,9 @@ async function friendShow(F) {
 function netFrame(dt) {
   if (!Net.on) return; const intown = mode === 'town' || mode === 'dash';
   if (Net.ready && !FS && !(intown || mode === 'studio' || mode === 'home' || mode === 'drive' || mode === 'inside' || mode === 'decor')) ready(false);
-  if ((sent.t += dt) > .1) { sent.t = 0; const m = { k: 'p', i: intown ? 1 : PT && (mode === 'inside' || mode === 'decor') ? 2 : 0, ...(PT ? { w: PT.id } : {}), ...(PT && P.sit ? { s: [P.sit.x, P.sit.y, P.sit.z, P.sit.a, P.sit.lie ? 2 : P.sit.keys ? 3 : 1].map(v => +v.toFixed(2)) } : {}), x: +P.x.toFixed(2), z: +P.z.toFixed(2), y: +P.y.toFixed(2), a: +(P.a % TAU).toFixed(2), v: +(me.speed || 0).toFixed(1), ...(S.home.pets[S.home.pal] ? { t: S.home.pets[S.home.pal].k, tc: S.home.pets[S.home.pal].c } : {}) }, s = JSON.stringify(m); if (s !== sent.s || (sent.n = (sent.n || 0) + 1) > 20) { sent.s = s; sent.n = 0; Net.send(m); } const l = JSON.stringify(S.look) + S.name; if (l !== sent.l) { sent.l = l; Net.send({ k: 'l', look: S.look }); Net.send({ k: 'n', n: Net.hello().n }); } }
+  if ((sent.t += dt) > .1) { sent.t = 0; const m = { k: 'p', ...(PT ? { fl: FL } : {}), i: intown ? 1 : PT && (mode === 'inside' || mode === 'decor') ? 2 : 0, ...(PT ? { w: PT.id } : {}), ...(PT && P.sit ? { s: [P.sit.x, P.sit.y, P.sit.z, P.sit.a, P.sit.lie ? 2 : P.sit.keys ? 3 : 1].map(v => +v.toFixed(2)) } : {}), x: +P.x.toFixed(2), z: +P.z.toFixed(2), y: +P.y.toFixed(2), a: +(P.a % TAU).toFixed(2), v: +(me.speed || 0).toFixed(1), ...(S.home.pets[S.home.pal] ? { t: S.home.pets[S.home.pal].k, tc: S.home.pets[S.home.pal].c } : {}) }, s = JSON.stringify(m); if (s !== sent.s || (sent.n = (sent.n || 0) + 1) > 20) { sent.s = s; sent.n = 0; Net.send(m); } const l = JSON.stringify(S.look) + S.name; if (l !== sent.l) { sent.l = l; Net.send({ k: 'l', look: S.look }); Net.send({ k: 'n', n: Net.hello().n }); } }
   for (const [id, p] of pals) {
-    const vis = p.in === 1 && scene === town || p.in === 2 && scene === inside && !!PT && p.w === PT.id && mode !== 'tour'; if (vis && p.doll.root.parent !== scene) { scene.add(p.doll.root); p.x = p.tx; p.z = p.tz; } if (vis && p.pet && p.pet.root.parent !== scene) scene.add(p.pet.root); p.doll.root.visible = vis; if (p.pet) p.pet.root.visible = vis; if (!vis) { p.tag.hidden = true; continue; }
+    const vis = p.in === 1 && scene === town || p.in === 2 && scene === inside && !!PT && p.w === PT.id && p.fl === FL && mode !== 'tour'; if (vis && p.doll.root.parent !== scene) { scene.add(p.doll.root); p.x = p.tx; p.z = p.tz; } if (vis && p.pet && p.pet.root.parent !== scene) scene.add(p.pet.root); p.doll.root.visible = vis; if (p.pet) p.pet.root.visible = vis; if (!vis) { p.tag.hidden = true; continue; }
     const e = 1 - Math.exp(-dt * 11); p.x += (p.tx - p.x) * e; p.z += (p.tz - p.z) * e; p.y += (p.ty - p.y) * e; p.a = turn(p.a, p.ta, e); p.doll.air = p.y > .08; p.doll.root.position.set(p.x, p.y, p.z); p.doll.root.rotation.y = p.a + (p.doll.pose === 'twirl' ? p.doll.poseT * 7 : 0); sitPal(p); p.doll.update(dt, p.s ? 0 : p.v); if (p.pet) tagAlong(p.pet, p.x, p.z, p.a, dt);
     const v = V(p.x, 2.12 + p.y, p.z).project(cam), off = v.z > 1 || Math.abs(v.x) > 1.1 || !$('modal').hidden; p.tag.hidden = off; if (!off) p.tag.style.transform = `translate(-50%,-100%) translate(${((v.x + 1) / 2 * W).toFixed(1)}px,${((1 - v.y) / 2 * H).toFixed(1)}px)`;
   }
@@ -592,22 +593,31 @@ function drive(dt) {
 }
 
 /* ---------- inside the house ---------- */
-let inside = null; const IBLOCKS = [], RAY = new THREE.Raycaster(), dec = { g: new Map(), held: null, sel: -1, undo: [], snap: true, tab: 'living', room: false, a: 0, p: 1.02, d: 1, tx: 0, tz: 0, cx: 0, cz: 0, froom: 'living', queue: [] };
+let inside = null, FL = 0; const IN = [null, null], IBLOCKS = [], RAY = new THREE.Raycaster(), dec = { g: new Map(), held: null, sel: -1, undo: [], snap: true, tab: 'living', room: false, a: 0, p: 1.02, d: 1, tx: 0, tz: 0, cx: 0, cz: 0, froom: 'living', queue: [] };
 // Whose house is on screen: yours, a friend's while you visit, or a contest house with its own budget
 let HM = null, PT = null; const hs = () => HM ? HM.home : S.home, who = () => HM || { wins: S.wins + S.rooms, snaps: S.snaps }, contest = () => HM && HM.kind === 'contest';
 const purse = () => contest() ? HM.cash : S.money, spend = n => { if (contest()) { HM.cash += n; Snd.fx('buy'); } else pay(n); }, worth = p => contest() ? p : p / 2;
-const placed = () => hs().items.filter(q => q.p), rec = i => hs().items.find(q => q.i === i), solidItem = d => d.how === 'floor' && d.k !== 'mannequin' || d.k === 'mannequin';
-function goInside(x = 0, z = 4.7, a = PI) {
-  decOff(); if (!FS) cancel(); if (!inside) { inside = buildInside(); inside.environment = boot.env; inside.userData.sides.forEach(g => g.traverse(m => { m.castShadow = false; })); } for (const d of extras) d.dispose(); extras = []; act = null; car = null; Snd.engine(false);
+const anyFloor = () => hs().items.filter(q => q.p), placed = () => hs().items.filter(q => q.p && (q.f | 0) === FL), rec = i => hs().items.find(q => q.i === i), solidItem = d => d.how === 'floor' && d.k !== 'mannequin' || d.k === 'mannequin';
+function useFloor(f) { // put one floor of the house on screen
+  if (inside && FL !== f) { if (dec.held) letGo(); for (const i of [...dec.g.keys()]) dropItem(i); dec.sel = -1; } FL = f;
+  if (!IN[f]) { const s = IN[f] = buildInside(f); s.environment = boot.env; s.userData.sides.forEach(g => g.traverse(m => { m.castShadow = false; })); s.userData.shaft.traverse(m => { m.castShadow = false; }); } inside = IN[f]; partyLight(!!PT);
+}
+function clearStairs() { // the stairs are newer than some houses: anything standing where they go waits in storage
+  const l = S.home.items.filter(q => { if (!q.p || q.f) return false; const d = DECOR[q.k]; return d.how === 'wall' ? q.s === 0 && q.x + d.w / 2 > 1.65 && q.x - d.w / 2 < 2.95 : d.how === 'ceil' ? holds(STAIR, q.x, q.z, .3) : hitBox(foot2(q), STAIR); }); if (!l.length) return;
+  for (const q of l) { if (DECOR[q.k].surf) for (const o of S.home.items) if (o.p && !o.f && o.y > 0 && DECOR[o.k].how === 'top' && holds(foot2(q), o.x, o.z)) o.p = 0; q.p = 0; } save(); setTimeout(() => toast(l.length === 1 ? 'Stairs added! 1 thing is in storage' : `Stairs added! ${l.length} things are in storage`), 900);
+}
+function takeStairs(up) { P.climb = { t: 0, up }; getUp(); me.pose = null; Snd.fx('tap'); }
+function goInside(x = 0, z = 4.7, a = PI, f = 0) {
+  decOff(); if (!FS) cancel(); useFloor(f); P.climb = null; if (!HM) clearStairs(); for (const d of extras) d.dispose(); extras = []; act = null; car = null; Snd.engine(false);
   if (!HM && !S.home.gift) { S.home.gift = true; giveItem('rugr', 0, 1.2); giveItem('plant', 8.4, -.1); save(); setTimeout(() => toast('Make it yours!'), 700); }
   mode = 'inside'; solid = IBLOCKS; yard = [8.72, 6.22]; Object.assign(P, { x, z, a, y: 0, vy: 0, home: true, sit: null }); me.air = false; me.root.visible = true; me.root.rotation.set(0, a, 0); orbit.a = a + PI; orbit.p = .2; orbit.d = 3.6;
-  grab(); go(inside); me.pose = null; me.apply(S.look); shift(0, 0); cam.fov = 52; cam.near = .25; cam.updateProjectionMatrix(); $('bar').style.left = ''; show('emotes'); hud(); setHud(true); syncInside(); buddySync(); const p = placed().find(q => q.k === 'record'); Snd.disc = p ? hs().rec : -1; if (p && hs().rec >= 0 && Snd.cur !== hs().rec) Snd.song(hs().rec); Snd.music('inside');
+  grab(); go(inside); me.pose = null; me.apply(S.look); shift(0, 0); cam.fov = 52; cam.near = .25; cam.updateProjectionMatrix(); $('bar').style.left = ''; show('emotes'); hud(); setHud(true); syncInside(); buddySync(); const p = anyFloor().find(q => q.k === 'record'); Snd.disc = p ? hs().rec : -1; if (p && hs().rec >= 0 && Snd.cur !== hs().rec) Snd.song(hs().rec); Snd.music('inside');
 }
 const newId = () => hs().items.reduce((a, q) => Math.max(a, q.i), -1) + 1;
 function giveItem(k, x, z) { const t = { i: newId(), k, p: 1, x, z, y: 0, r: 0, s: 0, c: DECOR[k].c }; hs().items.push(t); return t; }
 
 /* the parts of an item that change: trophies, photos, swimmers, clothes, flames */
-const bedPets = () => { const l = hs().pets.map((p, i) => ({ p, i })).filter(q => q.i !== hs().pal && !PETS[q.p.k].swim && PETS[q.p.k].price < 2000), m = new Map(); placed().filter(q => q.k === 'petbed').forEach((q, i) => l[i] && m.set(q.i, l[i])); return m; };
+const bedPets = () => { const l = hs().pets.map((p, i) => ({ p, i })).filter(q => q.i !== hs().pal && !PETS[q.p.k].swim && PETS[q.p.k].price < 2000), m = new Map(); anyFloor().filter(q => q.k === 'petbed').forEach((q, i) => l[i] && m.set(q.i, l[i])); return m; };
 const axo = () => hs().pets.find(p => PETS[p.k].swim);
 function stateKey(q) { const k = q.k; return k + q.c + (k === 'trophy' ? who().wins : k === 'photos' ? JSON.stringify(who().snaps) : k === 'mannequin' ? JSON.stringify(q.l || 0) : k === 'tank' ? JSON.stringify(axo() || 0) : k === 'petbed' ? JSON.stringify((bedPets().get(q.i) || {}).p || 0) : ''); }
 const lookPic = l => snap('look' + JSON.stringify(l), () => { const d = new Doll(l); d.play('hip', 9); return { root: d.root, update: () => { d.update(.01); d.update(3); } }; }, 1.0, 3.2, .3);
@@ -630,7 +640,7 @@ function showItem(q) { const key = stateKey(q); let e = dec.g.get(q.i); if (e &&
 function syncInside() {
   if (!inside) return; const on = new Set(placed().map(q => q.i)); if (dec.held) on.add(dec.held.q.i); for (const i of [...dec.g.keys()]) if (!on.has(i)) dropItem(i); for (const q of placed()) showItem(q);
   const u = inside.userData, fin = k => hs().fin[k] || {}; u.fin.walls.forEach(m => m.material = wallMat(fin(m.userData.room).w || 'cream')); u.fin.floors.forEach(m => m.material = floorMat(fin(m.userData.room).f || 'oak'));
-  IBLOCKS.length = 0; for (const p of PARTS) IBLOCKS.push(p); IBLOCKS.push(Object.assign(obb(4.4, 9, -6.5, -5.85), { low: 1 }), Object.assign(obb(-9, -8.5, 2.4, 6.2), { low: 1 }), Object.assign(obb(-8.8, -6.3, 2.1, 2.65), { low: 1 }));
+  IBLOCKS.length = 0; IBLOCKS.push(...PLAN[FL].walls);
   for (const q of placed()) { const d = DECOR[q.k]; if (d.how === 'floor') IBLOCKS.push(Object.assign(foot2(q), { low: d.h < 1.5 || d.w < 1 })); }
   let n = 0; for (const q of placed()) { const l = DECOR[q.k].light; if (l && n < 4) { const p = u.pts[n++], c = Math.cos(q.r), s = Math.sin(q.r); p.position.set(q.x + l[0] * c + l[2] * s, q.y + l[1], q.z - l[0] * s + l[2] * c); p.color.copy(C(l[3] || q.c)); p.intensity = .5; } } for (; n < 4; n++) u.pts[n].intensity = 0;
   const p = placed().find(q => q.k === 'record'); if (p) Snd.hifiAt(p.x, p.z); else Snd.hifiAt();
@@ -647,13 +657,13 @@ const wallU = q => q.s === 0 || q.s === 3 ? q.x : q.z;
 function surfaceAt(x, z, not) { let best = null; for (const q of placed()) { const d = DECOR[q.k]; if (d.surf && q.i !== not && holds(foot2(q), x, z) && (!best || d.surf > DECOR[best.k].surf)) best = q; } return best; }
 function fits(q) {
   const d = DECOR[q.k], others = placed().filter(o => o.i !== q.i && !(dec.held && dec.held.kids.some(k => k.q.i === o.i)));
-  if (d.how === 'wall') { const u = wallU(q), L = (q.s === 0 || q.s === 3 ? 9 : 6.5) - d.w / 2; if (Math.abs(u) > L + .001) return false; const box = [u - d.w / 2, u + d.w / 2, q.y - d.h / 2, q.y + d.h / 2], over = b => box[0] < b[1] - .01 && box[1] > b[0] + .01 && box[2] < b[3] - .01 && box[3] > b[2] + .01; return !NOPIC[q.s].some(over) && !others.some(o => { const e = DECOR[o.k]; if (e.how !== 'wall' || o.s !== q.s) return false; const v = wallU(o); return over([v - e.w / 2, v + e.w / 2, o.y - e.h / 2, o.y + e.h / 2]); }); }
+  if (d.how === 'wall') { const u = wallU(q), L = (q.s === 0 || q.s === 3 ? 9 : 6.5) - d.w / 2; if (Math.abs(u) > L + .001) return false; const box = [u - d.w / 2, u + d.w / 2, q.y - d.h / 2, q.y + d.h / 2], over = b => box[0] < b[1] - .01 && box[1] > b[0] + .01 && box[2] < b[3] - .01 && box[3] > b[2] + .01; return !PLAN[FL].nopic[q.s].some(over) && !others.some(o => { const e = DECOR[o.k]; if (e.how !== 'wall' || o.s !== q.s) return false; const v = wallU(o); return over([v - e.w / 2, v + e.w / 2, o.y - e.h / 2, o.y + e.h / 2]); }); }
   const [ex, ez] = reachOf(q), b = foot2(q); if (Math.abs(q.x) + ex > 9.01 || Math.abs(q.z) + ez > 6.51) return false;
-  if (d.how === 'ceil') return !others.some(o => DECOR[o.k].how === 'ceil' && Math.hypot(o.x - q.x, o.z - q.z) < .8);
-  if (d.how === 'rug') return !PARTS.some(p => hitBox(b, p));
+  if (d.how === 'ceil') return !(!FL && holds(STAIR, q.x, q.z, .3)) && !others.some(o => DECOR[o.k].how === 'ceil' && Math.hypot(o.x - q.x, o.z - q.z) < .8);
+  if (d.how === 'rug') return !PLAN[FL].norug.some(p => hitBox(b, p));
   if (d.how === 'top' && q.y > 0) return !others.some(o => o.y > 0 && DECOR[o.k].how === 'top' && hitBox(b, foot2(o)));
   if (d.how === 'top' && !d.fl) return false;
-  return !FIXED.some(p => hitBox(b, p)) && !(d.how === 'floor' && CLEAR.some(p => hitBox(b, p))) && !others.some(o => { const e = DECOR[o.k]; return (e.how === 'floor' || e.how === 'top' && !o.y) && !(d.tuck && e.surf || e.tuck && d.surf) && hitBox(b, foot2(o)); });
+  return !PLAN[FL].fixed.some(p => hitBox(b, p)) && !(d.how === 'floor' && PLAN[FL].clear.some(p => hitBox(b, p))) && !others.some(o => { const e = DECOR[o.k]; return (e.how === 'floor' || e.how === 'top' && !o.y) && !(d.tuck && e.surf || e.tuck && d.surf) && hitBox(b, foot2(o)); });
 }
 const grid = (v, g) => dec.snap ? Math.round(v / g) * g : v;
 function setSpot(x, z) { // move the held item to a point on the floor, or onto the furniture there
@@ -677,9 +687,9 @@ const mark = () => { dec.undo.push(JSON.stringify([hs().items, purse(), hs().fin
 function hold(q, how, price = 0) { const back = dec.room; letGo(); const kids = how === 'move' && DECOR[q.k].surf ? placed().filter(o => o.i !== q.i && o.y > 0 && DECOR[o.k].how === 'top' && Math.abs(o.y - DECOR[q.k].surf) < .02 && holds(foot2(q), o.x, o.z)).map(o => ({ q: o, dx: o.x - q.x, dz: o.z - q.z, r: o.r })) : []; dec.held = { q, how, price, kids, back, r0: q.r, was: JSON.stringify(hs().items), ox: 0, oz: 0, ok: false, fx: q.x, fz: q.z, fs: q.s, fu: 0, fy: 1.6 }; dec.sel = -1; dec.room = false; if (DECOR[q.k].how === 'wall') { dec.held.fu = wallU(q); dec.held.fy = q.y || 1.6; } }
 function takeNew(k) {
   const d = DECOR[k]; if (hs().items.length >= DECOR_MAX) return toast('The house is full'), false; if (d.one && hs().items.some(q => q.k === k)) return toast('You already have one'), false; if (purse() < d.price) { Snd.fx('no'); toast('Need ' + cash(d.price - purse()) + ' more'); return false; }
-  const q = { i: newId(), k, p: 1, x: dec.tx, z: dec.tz, y: 0, r: 0, s: 0, c: d.c }; if (k === 'mannequin') q.l = copy(S.look); hold(q, 'new', d.price); freeSpot(); dbar(); return true;
+  const q = { i: newId(), k, p: 1, f: FL, x: dec.tx, z: dec.tz, y: 0, r: 0, s: 0, c: d.c }; if (k === 'mannequin') q.l = copy(S.look); hold(q, 'new', d.price); freeSpot(); dbar(); return true;
 }
-function takeStored(i) { const q = copy(rec(i)); q.p = 1; q.x = dec.tx; q.z = dec.tz; hold(q, 'store'); freeSpot(); dbar(); }
+function takeStored(i) { const q = copy(rec(i)); q.p = 1; q.f = FL; q.x = dec.tx; q.z = dec.tz; hold(q, 'store'); freeSpot(); dbar(); }
 function freeSpot() { const h = dec.held, d = DECOR[h.q.k]; if (d.how === 'wall') { for (const s of [0, 2, 1, 3]) for (let u = 0; u < 9; u += .5) for (const e of [-1, 1]) { setWall(s, u * e, 1.75); if (h.ok) return; } return; } for (let n = 0; n < 160; n++) { const r = .28 * Math.sqrt(n) * 1.1, a = n * 2.4; setSpot(dec.tx + Math.cos(a) * r, dec.tz + 1 + Math.sin(a) * r); if (h.ok) return; } }
 function putDown() {
   const h = dec.held; if (!h) return; if (!h.ok) { Snd.fx('no'); toast(DECOR[h.q.k].how === 'top' && !DECOR[h.q.k].fl ? 'Put it on a table' : 'It doesn’t fit there'); if (h.how === 'move') letGo(); return; }
@@ -698,15 +708,16 @@ function stow(sell) { const q = rec(dec.sel); if (!q) return; mark(); for (const
 function undoIt() { letGo(); if (!dec.undo.length) return; const [a, m, f, w] = JSON.parse(dec.undo.pop()); hs().items = a; if (contest()) HM.cash = m; else S.money = m; hs().fin = f; hs().fown = w; dec.sel = -1; hud(); save(); syncInside(); Snd.fx('tap'); dpanel(); dbar(); }
 
 /* decorate mode */
-function decorate() { if (mode !== 'inside') return; P.sit = null; me.root.rotation.set(0, P.a, 0); mode = 'decor'; dec.near = cam.near; cam.near = 4; Object.assign(dec, { held: null, sel: -1, undo: [], room: false, a: 0, p: 1.02, d: 1, tx: 0, tz: 0 }); show('studio'); setHud(false); me.root.visible = false; cam.fov = 34; dpanel(true); Snd.fx('good'); if (!HM) toast('Decorate'); }
+function decorate() { if (mode !== 'inside') return; P.sit = null; me.root.rotation.set(0, P.a, 0); mode = 'decor'; dec.from = FL; dec.froom = PLAN[FL].first; dec.near = cam.near; cam.near = 4; Object.assign(dec, { held: null, sel: -1, undo: [], room: false, a: 0, p: 1.02, d: 1, tx: 0, tz: 0 }); show('studio'); setHud(false); me.root.visible = false; cam.fov = 34; dpanel(true); Snd.fx('good'); if (!HM) toast('Decorate'); }
 function decOff() { P.walk = null; getUp(); if (mode !== 'decor') return; letGo(); dec.sel = -1; dec.press = dec.grab = null; if (dec.ring) dec.ring.visible = false; $('dbar').hidden = true; me.root.visible = true; inside.userData.cut.scale.y = 1; cam.near = dec.near; cam.updateProjectionMatrix(); mode = 'inside'; }
-const decDone = () => { if (contest()) return HM.done(); const { x, z, a } = P; fade(() => goInside(x, z, a)); };
+const decDone = () => { if (contest()) return HM.done(); const { x, z, a } = P, f = FL; fade(() => f === dec.from ? goInside(x, z, a, f) : f ? goInside(.6, -5, 0, 1) : goInside(2.3, -1.2, 0, 0)); };
 function dpanel(top) {
   if (mode !== 'decor') return; const y = $('opts').scrollTop, card = (k, attr, note, c) => `<button class="it car" ${attr}><canvas width="220" height="150" data-dp="${k}:${c || DECOR[k].c}"></canvas><b>${DECOR[k].n}</b>${note}</button>`; let h = '';
   $('tabs').innerHTML = DTABS.map(([k, n]) => `<button data-tab="${k}" aria-pressed="${k === dec.tab}">${n}${k === 'store' ? ` (${hs().items.filter(q => !q.p).length})` : ''}</button>`).join('');
   if (dec.tab === 'store') { const l = hs().items.filter(q => !q.p); h = l.length ? `<div class="grid">${l.map(q => card(q.k, `data-ds="${q.i}"`, '<small class="own">Yours</small>', q.c)).join('')}</div>` : '<p>Nothing in storage. Things you put away wait here, and cost nothing to place again.</p>'; }
-  else if (dec.tab === 'paint') { const f = hs().fin[dec.froom] || { w: 'cream', f: 'oak' }, row = (t, o, cur) => `<div class="grid">${Object.entries(o).map(([k, v]) => { const own = !v[1] || hs().fown.includes(t + ':' + k); return `<button class="it" data-fin="${t}:${k}" aria-pressed="${cur === k}"><canvas class="fin" width="120" height="58" data-fc="${t}:${k}" style="aspect-ratio:auto"></canvas>${v[0]}<small class="${own ? 'own' : ''}">${own ? 'Yours' : cash(v[1])}</small></button>`; }).join('')}</div>`; h = `<h3>Room</h3><div class="ch">${Object.entries(ROOMS).map(([k, n]) => `<button data-froom="${k}" aria-pressed="${dec.froom === k}">${n}</button>`).join('')}</div><h3>Walls</h3>${row('w', WALLS, f.w)}<h3>Floor</h3>${row('f', FLOORS, f.f)}<p style="margin-top:12px">Buy each once, then use it in any room.</p>`; }
+  else if (dec.tab === 'paint') { const f = hs().fin[dec.froom] || { w: 'cream', f: 'oak' }, row = (t, o, cur) => `<div class="grid">${Object.entries(o).map(([k, v]) => { const own = !v[1] || hs().fown.includes(t + ':' + k); return `<button class="it" data-fin="${t}:${k}" aria-pressed="${cur === k}"><canvas class="fin" width="120" height="58" data-fc="${t}:${k}" style="aspect-ratio:auto"></canvas>${v[0]}<small class="${own ? 'own' : ''}">${own ? 'Yours' : cash(v[1])}</small></button>`; }).join('')}</div>`; h = `<h3>Room</h3><div class="ch">${Object.entries(PLAN[FL].rooms).map(([k, n]) => `<button data-froom="${k}" aria-pressed="${dec.froom === k}">${n}</button>`).join('')}</div><h3>Walls</h3>${row('w', WALLS, f.w)}<h3>Floor</h3>${row('f', FLOORS, f.f)}<p style="margin-top:12px">Buy each once, then use it in any room.</p>`; }
   else h = `<p style="margin-bottom:12px">${touch ? 'Tap something, then drag it into place.' : 'Drag something into the room.'}</p><div class="grid">${Object.values(DECOR).filter(d => d.tab === dec.tab && !(contest() && ['trophy', 'photos', 'homerun'].includes(d.k) && !HM.th.want[d.k])).map(d => card(d.k, `data-dk="${d.k}"`, `<small>${d.price ? cash(d.price) : 'Free'}</small>${purse() < d.price ? 'Need ' + cash(d.price - purse()) + ' more' : ''}`)).join('')}</div>`;
+  if (!contest()) h = `<div class="ch" style="margin:0 0 12px">${['Downstairs', 'Upstairs'].map((n, i) => `<button data-floor="${i}" aria-pressed="${FL === i}">${n}</button>`).join('')}</div>` + h;
   if (contest()) h = `<p style="margin-bottom:10px"><b>${HM.th.n}.</b> ${HM.th.hint}. <span class="fit">${HM.th.cs.map(c => `<i style="background:${c}"></i>`).join('')}</span></p>` + h;
   $('opts').innerHTML = h; $('opts').scrollTop = top ? 0 : y; $('foot').innerHTML = `<button data-dd="undo" ${dec.undo.length ? '' : 'disabled'}>Undo</button><button data-dd="snap" aria-pressed="${dec.snap}">${dec.snap ? 'Grid on' : 'Grid off'}</button><button data-dd="spin">Turn view</button><button class="go" data-dd="done">${contest() ? 'Finish' : 'Done'}</button>`;
   dec.queue = []; $('opts').querySelectorAll('canvas[data-dp]').forEach(c => { const o = cache['dec' + c.dataset.dp]; if (o) c.getContext('2d').drawImage(o, 0, 0); else dec.queue.push(c); });
@@ -721,7 +732,7 @@ function dbar() {
 }
 $('dbar').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.a === 'dc') { const q = rec(dec.sel); if (q) { mark(); q.c = b.dataset.v; save(); const x = $('dbar').querySelector('.sw').scrollLeft; syncInside(); Snd.fx('wear'); dbar(); $('dbar').querySelector('.sw').scrollLeft = x; } } else dclick(e); };
 function dclick(e) {
-  const b = e.target.closest('button'); if (!b || dec.noclick > performance.now()) return; const t = b.dataset; if (t.dk) { if (takeNew(t.dk)) Snd.fx('wear'); } else if (t.ds) { takeStored(+t.ds); Snd.fx('wear'); } else if (t.froom) { dec.froom = t.froom; Snd.fx('tap'); dpanel(); }
+  const b = e.target.closest('button'); if (!b || dec.noclick > performance.now()) return; const t = b.dataset; if (t.dk) { if (takeNew(t.dk)) Snd.fx('wear'); } else if (t.ds) { takeStored(+t.ds); Snd.fx('wear'); } else if (t.floor) { const f = +t.floor; if (f !== FL) { useFloor(f); go(inside); syncInside(); dec.froom = PLAN[f].first; dec.room = false; dec.cx = dec.cz = 0; me.root.visible = false; Snd.fx('good'); dbar(); dpanel(); } } else if (t.froom) { dec.froom = t.froom; Snd.fx('tap'); dpanel(); }
   else if (t.fin) { const [k, v] = t.fin.split(':'), p = (k === 'w' ? WALLS : FLOORS)[v][1], own = !p || hs().fown.includes(t.fin); if (!own && purse() < p) { Snd.fx('no'); return toast('Need ' + cash(p - purse()) + ' more'); } mark(); hs().fin = copy(hs().fin); hs().fin[dec.froom] = Object.assign({ w: 'cream', f: 'oak' }, hs().fin[dec.froom], { [k]: v }); if (!own) { hs().fown = [...hs().fown, t.fin]; spend(-p); } else { Snd.fx('wear'); save(); } syncInside(); dpanel(); }
   else ({ undo: undoIt, snap: () => { dec.snap = !dec.snap; dpanel(); }, spin: () => { dec.a += PI / 2; }, done: decDone, rl: () => turnIt(1), rr: () => turnIt(-1), ok: putDown, no: letGo, stow: () => stow(), sell: () => stow(true) }[t.dd] || (() => { }))();
 }
@@ -752,9 +763,9 @@ function decorFrame(dt) {
   shift(side ? box.width / 2 : 0, (side ? 0 : box.height / 2) + (T ? (H < 520 ? 14 : 30) : 0)); $('dbar').style.left = side ? (W - box.width) / 2 + 'px' : '50%'; $('dbar').style.bottom = side ? (pad.on ? $('hint').offsetHeight + 24 + 'px' : '') : box.height + 8 + 'px'; $('dbar').style.maxWidth = side ? W - box.width - 20 + 'px' : '';
   const mx = (keys.ArrowRight || keys.KeyD ? 1 : 0) - (keys.ArrowLeft || keys.KeyA ? 1 : 0), mz = (keys.ArrowDown || keys.KeyS ? 1 : 0) - (keys.ArrowUp || keys.KeyW ? 1 : 0); if (mx || mz) { dec.tx = clamp(dec.tx + (Math.cos(dec.a) * mx + Math.sin(dec.a) * mz) * dt * 6, -8, 8); dec.tz = clamp(dec.tz + (-Math.sin(dec.a) * mx + Math.cos(dec.a) * mz) * dt * 6, -6, 6); }
   const c = dec.c = dec.c || { a: 0, p: 1, d: 1, x: 0, z: 0 }; c.a = lerp(c.a, dec.a, e); c.p = lerp(c.p, dec.p, e); c.d = lerp(c.d, dec.d, e); c.x = lerp(c.x, dec.tx, e); c.z = lerp(c.z, dec.tz, e); const d = 25 * k * c.d;
-  cam.position.set(c.x + Math.sin(c.a) * Math.cos(c.p) * d, Math.sin(c.p) * d, c.z + Math.cos(c.a) * Math.cos(c.p) * d); cam.lookAt(c.x, .3, c.z); const u = inside.userData.cut; u.scale.y = lerp(u.scale.y, .28, e); sidesFor();
+  cam.position.set(c.x + Math.sin(c.a) * Math.cos(c.p) * d, Math.sin(c.p) * d, c.z + Math.cos(c.a) * Math.cos(c.p) * d); cam.lookAt(c.x, .3, c.z); const u = inside.userData.cut; u.scale.y = lerp(u.scale.y, .28, e); sidesFor(); inside.userData.shaft.visible = false;
   if (dec.queue.length) { const q = dec.queue.shift(); if (q.isConnected) q.getContext('2d').drawImage(decPic(...q.dataset.dp.split(':')), 0, 0); }
-  const r = dec.ring = dec.ring || (() => { const m = new THREE.Mesh(new THREE.RingGeometry(.28, .38, 32).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ color: C('#e3372e'), depthTest: false, transparent: true })); m.renderOrder = 6; inside.add(m); return m; })(); r.visible = dec.room; r.position.set(dec.cx, .05, dec.cz);
+  const r = dec.ring = dec.ring || (() => { const m = new THREE.Mesh(new THREE.RingGeometry(.28, .38, 32).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ color: C('#e3372e'), depthTest: false, transparent: true })); m.renderOrder = 6; inside.add(m); return m; })(); if (r.parent !== inside) inside.add(r); r.visible = dec.room; r.position.set(dec.cx, .05, dec.cz);
 }
 // controller: browse the drawer, or press triangle to reach into the room
 function underRing() { const l = placed(), inB = q => holds(foot2(q), dec.cx, dec.cz, .1), by = h => l.find(q => DECOR[q.k].how === h && inB(q)); return by('top') || by('floor') || by('ceil') || by('rug') || l.filter(q => DECOR[q.k].how === 'wall').map(q => [Math.hypot(q.x - dec.cx, q.z - dec.cz), q]).filter(q => q[0] < 1.4).sort((a, b) => a[0] - b[0]).map(q => q[1])[0]; }
@@ -774,14 +785,18 @@ function decPad(p, dt, hit, press1, lx, ly, rx, ry) {
 
 /* using things */
 function insideSpot() {
-  if (P.sit) return { id: 'up', act: 'Get up', vb: 'Get up', go: getUp }; if (Math.abs(P.x) < 1.1 && P.z > 5.1) return HM ? { id: 'bye', act: 'Leave the party', vb: 'Leave', go: () => fade(toTown) } : { id: 'out', act: 'Go outside', vb: 'Go out', go: () => fade(() => goHome(-6, 9.6, 0)) }; if (!HM && P.x < -6.2 && P.z > 2.3) return { id: 'closet', act: 'Open your closet', vb: 'Dress', go: () => fade(() => openStudio('top', { done: () => fade(() => goInside(-5.2, 3, PI / 2)) })) };
+  if (P.climb) return null;
+  if (P.sit) return { id: 'up', act: 'Get up', vb: 'Get up', go: getUp };
+  if (!FL && !contest() && P.x > 1.4 && P.x < 3.2 && P.z > -2 && P.z < -.9) return { id: 'st1', act: 'Go upstairs', vb: 'Upstairs', go: () => takeStairs(true) }; if (FL && P.x > .9 && P.x < 2.95 && P.z < -5.2) return { id: 'st0', act: 'Go downstairs', vb: 'Downstairs', go: () => takeStairs(false) };
+  if (FL && P.x > 7 && P.z > 3 && P.z < 5.5) return { id: 'tub', act: 'Take a bubble bath', vb: 'Bathe', go: () => { P.sit = { x: 8.45, z: 4.72, y: -.3, a: PI, lie: false, soak: true, t: 0, n: 0 }; me.play('soak', 1e9); Snd.fx('wear'); burst(8.45, 1, 4.2, 8); } };
+  if (!FL && Math.abs(P.x) < 1.1 && P.z > 5.1) return HM ? { id: 'bye', act: 'Leave the party', vb: 'Leave', go: () => fade(toTown) } : { id: 'out', act: 'Go outside', vb: 'Go out', go: () => fade(() => goHome(-6, 9.6, 0)) }; if (!FL && !HM && P.x < -6.2 && P.z > 2.3) return { id: 'closet', act: 'Open your closet', vb: 'Dress', go: () => fade(() => openStudio('top', { done: () => fade(() => goInside(-5.2, 3, PI / 2)) })) };
   const gd = partySpot(); if (gd) return gd; let b = null, s = .75; for (const q of placed()) { const d = DECOR[q.k]; if (!d.use && !d.seat && !d.lie || HM && ['vanity', 'mannequin'].includes(d.use)) continue; if (d.how === 'wall') { const w = Math.hypot(P.x - q.x, P.z - q.z) - .8; if (w < s) { s = w; b = q; } continue; } const f = foot2(q), dx = P.x - q.x, dz = P.z - q.z, u = Math.hypot(Math.max(0, Math.abs(dx * f.c - dz * f.s) - f.hw), Math.max(0, Math.abs(dx * f.s + dz * f.c) - f.hd)); if (u < s) { s = u; b = q; } }
   if (!b) return null; const d = DECOR[b.k], o = (dec.g.get(b.i) || {}).o || {}, act = b.k === 'petbed' ? (o.pet ? 'Pet ' + hs().pets[o.pi].n : 'An empty pet bed') : b.k === 'tank' ? (axo() ? 'Say hello to ' + axo().n : 'An empty tank') : d.act || (d.lie ? 'Lie down' : 'Sit down'); return { id: 'it' + b.i, act, vb: d.use ? 'Use' : d.lie ? 'Lie down' : 'Sit', go: () => useItem(b) };
 }
 function useItem(q) {
   const d = DECOR[q.k], e = dec.g.get(q.i), o = e ? e.o : {}, c = Math.cos(q.r), s = Math.sin(q.r), at = (x, z) => [q.x + x * c + z * s, q.z - x * s + z * c];
   if (d.use === 'record') return modal(`<h2>Record player</h2><p>Pick a record for the house.</p><div class="list">${TRACKS.map(([n], i) => `<button data-home="in-rec" data-v="${i}"><b>${n}</b><em>${Snd.cur === i ? 'Playing' : 'Play'}</em></button>`).join('')}</div><div class="row"><button data-x>Close</button></div>`);
-  if (d.use === 'vanity') return fade(() => openStudio('makeup', { done: () => fade(() => goInside(P.x, P.z, P.a)) })); if (d.use === 'mirror') return me.play(pick(['hip', 'vogue', 'kiss', 'peace']), 2.6), Snd.fx('good');
+  if (d.use === 'vanity') return fade(() => openStudio('makeup', { done: () => { const f = FL; fade(() => goInside(P.x, P.z, P.a, f)); } })); if (d.use === 'mirror') return me.play(pick(['hip', 'vogue', 'kiss', 'peace']), 2.6), Snd.fx('good');
   if (d.use === 'photos') { modal(`<h2>Winning outfits</h2><p>${who().snaps.length ? `Your last ${who().snaps.length === 1 ? 'win' : who().snaps.length + ' wins'}.` : 'Win a runway show and the outfit goes up on this wall.'}</p><div class="grid">${who().snaps.map((n, i) => `<div class="it car"><canvas width="220" height="150" data-lk="${i}"></canvas>${esc(n.th)}</div>`).join('')}</div><div class="row"><button class="go" data-x>Close</button></div>`); $('card').querySelectorAll('[data-lk]').forEach(x => x.getContext('2d').drawImage(lookPic(who().snaps[x.dataset.lk].l), 0, 0)); return; }
   if (d.use === 'trophy') { me.play('cheer', 1.6); return toast(who().wins ? who().wins + (who().wins === 1 ? ' trophy!' : ' trophies!') : 'Win a show or a contest to fill it'); }
   if (d.use === 'mannequin') return modal(`<h2>Dress the mannequin</h2><p>Put one of your looks on display.</p><div class="list"><button data-home="in-man" data-v="${q.i}:now"><b>What you’re wearing</b><em>Use</em></button>${S.saves.map((l, i) => l ? `<button data-home="in-man" data-v="${q.i}:${i}"><b>Saved look ${i + 1}</b><em>Use</em></button>` : '').join('')}</div><div class="row"><button data-x>Close</button></div>`);
@@ -795,10 +810,14 @@ function insideClick(a, v) {
   if (a === 'rec') { spin33(+v); if (PT && Net.on) Net.send({ k: 'pr', v: +v }); $('modal').hidden = true; toast(TRACKS[v][0]); } if (a === 'man') { const [i, w] = v.split(':'), q = rec(+i), l = w === 'now' ? S.look : S.saves[w]; if (q && l) { q.l = copy(l); save(); syncInside(); $('modal').hidden = true; Snd.fx('wear'); } }
 }
 function insideFrame(dt) {
-  for (const [, e] of dec.g) if (e.o.up) e.o.up(time, dt); partyFrame(dt); if (mode === 'inside') { inside.userData.cut.scale.y = 1; sidesFor(); if ($('modal').hidden || true) Snd.ear(P.x, 1.6, P.z, P.x - cam.position.x, P.z - cam.position.z); }
+  for (const [, e] of dec.g) if (e.o.up) e.o.up(time, dt); partyFrame(dt); if (mode === 'inside') { inside.userData.cut.scale.y = 1; inside.userData.shaft.visible = true; sidesFor(); if ($('modal').hidden || true) Snd.ear(P.x, 1.6, P.z, P.x - cam.position.x, P.z - cam.position.z); }
   const t = P.sit; if (t && mode === 'inside') {
-    t.t += dt; if (t.t > .3 && (me.speed > .35 || me.air)) return getUp(); me.root.rotation.order = 'YXZ'; me.root.position.set(t.x, t.y, t.z); me.root.rotation.set(t.lie ? -PI / 2 : 0, t.a, 0); if (!me.pose) me.play(t.lie ? 'lie' : t.keys ? 'keys' : 'sit', 1e9);
+    t.t += dt; if (t.t > .3 && (me.speed > .35 || me.air)) return getUp(); me.root.rotation.order = 'YXZ'; me.root.position.set(t.x, t.y, t.z); me.root.rotation.set(t.lie ? -PI / 2 : 0, t.a, 0); if (!me.pose) me.play(t.lie ? 'lie' : t.keys ? 'keys' : t.soak ? 'soak' : 'sit', 1e9);
     if (t.keys && Snd.ctx && t.t > t.n) { const ch = [[48, 60, 64, 67, 71], [45, 57, 60, 64, 67], [50, 57, 62, 65, 69], [43, 55, 59, 62, 65]][Math.floor(t.t / 2.4) % 4], n = Math.round(t.n / .3) % 8, hz = m => 440 * 2 ** ((m - 69) / 12), now = Snd.ctx.currentTime; if (n === 0) Snd.note(hz(ch[0]), now, 1.8, 'triangle', .2, Snd.out, 1400); Snd.note(hz(ch[1 + (n * 3) % 4] + (n % 4 === 3 ? 12 : 0)), now, 1.1, 'triangle', .15, Snd.out, 3200); t.n += .3; }
+  }
+  const q = P.climb; if (q && mode === 'inside') { // up or down the steps, then the other floor
+    q.t += dt; const k = clamp(q.t / 1.9), z = q.up ? lerp(-1.75, -5.3, k) : lerp(-5.6, -2.3, k); P.x = lerp(P.x, 2.32, 1 - Math.exp(-dt * 9)); P.z = z; P.a = q.up ? PI : 0; P.y = q.up ? clamp((-2 - z) / 3.4) * 3.1 : -clamp((z + 5.4) / 3.4) * 3.1; me.root.position.set(P.x, P.y, P.z); me.root.rotation.set(0, P.a, 0); me.update(dt, 1.9, true); orbit.a = turn(orbit.a, P.a + PI + (q.up ? -.35 : .5), dt * 3);
+    if (k === 1 && !q.gone) { q.gone = 1; const up = q.up; fade(() => { if (mode === 'inside') up ? goInside(.6, -5.4, -.1, 1) : goInside(2.1, -1.1, -.2, 0); }); }
   }
   const w = P.walk; if (w && mode === 'inside') { w.t += dt; if (w.t < 2.4) { P.x += Math.sin(w.a) * 1.65 * dt; P.z += Math.cos(w.a) * 1.65 * dt; me.root.position.set(P.x, .05, P.z); me.update(dt, 1.5, true); } else { P.walk = null; me.play(pick(['vogue', 'power', 'star', 'kiss']), 2.4); Snd.fx('shutter'); burst(P.x, 1.9, P.z, 8); } }
 }
@@ -839,7 +858,7 @@ function autoRoom(th, q, money) { // a rival's house. q (0-1) is how well they f
 }
 let tourA = 0;
 function tourOn(home, th, n) { HM = Object.assign(bare(th), { home, n, kind: 'tour' }); syncInside(); }
-function openTour() { decOff(); mode = 'tour'; go(inside); show(); setHud(false); me.root.visible = false; if (live.pal) live.pal.root.visible = false; $('bar').style.left = ''; cam.fov = 34; cam.near = 2; shift(0, 0); tourA = -.5; inside.userData.cut.scale.y = .28; Snd.music('inside'); }
+function openTour() { decOff(); mode = 'tour'; go(inside); show(); setHud(false); me.root.visible = false; if (live.pal) live.pal.root.visible = false; $('bar').style.left = ''; cam.fov = 34; cam.near = 2; shift(0, 0); tourA = -.5; inside.userData.cut.scale.y = .28; inside.userData.shaft.visible = false; Snd.music('inside'); }
 function tourFrame(dt) { tourA += dt * .14; const f = W / H, d = 25 * Math.max(1, 1.42 / f), p = .82; cam.position.set(Math.sin(tourA) * Math.cos(p) * d, Math.sin(p) * d, Math.cos(tourA) * Math.cos(p) * d); cam.lookAt(0, .2, 0); shift(0, f < 1 ? -20 : H < 520 ? 44 : 14); sidesFor(); }
 const hearts5 = (t, r, n) => `<b>${t}</b><div>${[1, 2, 3, 4, 5].map(i => `<button aria-label="${i} hearts" data-r="${i}">${heart(i <= r)}</button>`).join('')}</div>${n || ''}`;
 async function rumble(s, tier, th, mine) {
@@ -891,14 +910,14 @@ function partyMenu() {
 function partyClick(a, v) { if (a === 'menu') partyMenu(); if (a === 'start') startParty(); if (a === 'end') { $('modal').hidden = true; endParty(true); } if (a === 'go') goParty(+v); }
 function startParty() {
   if (PT || HM || mode !== 'inside') return; $('modal').hidden = true; const friends = Net.on && Net.players.size; PT = { mine: true, id: Net.on ? Net.id : 0, friends: !!friends, n: S.name, t: 0, mood: friends ? 0 : 20, tips: 0, yes: 0, guests: [], req: null, next: 7, sent: '', st: 0, gifts: 0 };
-  if (!friends) { const names = NAMES.slice().sort(() => Math.random() - .5); for (let i = 0; i < (touch ? 4 : 5); i++) { const doll = new Doll(randomLook()); doll.root.visible = false; inside.add(doll.root); PT.guests.push({ doll, n: names[i], x: 0, z: 6, a: PI, tx: [0, -2.6, 2.6, -4.2, 4.4][i], tz: [2.6, 3.2, 3.4, 1, 1.4][i], v: 0, rest: 0, left: 9, at: 1 + i * 1.6, sit: null }); } }
+  if (!friends) { const names = NAMES.slice().sort(() => Math.random() - .5); for (let i = 0; i < (touch ? 4 : 5); i++) { const doll = new Doll(randomLook()); doll.root.visible = false; IN[0].add(doll.root); PT.guests.push({ doll, n: names[i], x: 0, z: 6, a: PI, tx: [0, -2.6, 2.6, -4.2, 4.4][i], tz: [2.6, 3.2, 3.4, 1, 1.4][i], v: 0, rest: 0, left: 9, at: 1 + i * 1.6, sit: null }); } }
   partyLight(true); Snd.fx('cheer'); toast('Party time!'); if (friends) sendParty();
 }
 function endParty(show) { // from any way out of the house
   const p = PT; if (!p) return; PT = null; partyLight(false); for (const g of p.guests) { g.doll.dispose(); } $('bub').hidden = true; if (mode === 'inside') { $('bar').hidden = true; syncInside(); }
   if (p.mine) { if (p.friends) Net.send({ k: 'pz' }); else if (p.t > 20) { const w = p.mood / 100, fame = Math.round(1 + w * 4), bonus = Math.round(p.mood * clamp(p.t / PLEN)); S.fame += fame; pay(bonus, true); if (show) { Snd.fx('win'); modal(`<h2>${w > .8 ? 'Party of the year!' : w > .5 ? 'What a night!' : 'The guests went home early'}</h2><p>The mood ended at ${Math.round(p.mood)}%. You said yes to ${p.yes} ${p.yes === 1 ? 'request' : 'requests'}, and your guests left ${cash(p.tips + bonus)} and ${fame} fame.</p><p>${w > .8 ? '' : 'Dance near your guests, and give them what they ask for before they get bored. A record player, a piano and more seats give you more ways to please them.'}</p><div class="row"><button class="go" data-x>Tidy up</button></div>`); } } }
 }
-const partyLight = v => inside && inside.children.forEach(l => { if (l.isHemisphereLight || l.isDirectionalLight) { l.userData.full = l.userData.full || l.intensity; l.intensity = l.userData.full * (v ? .58 : 1); } });
+const partyLight = v => IN.forEach(s => s && s.children.forEach(l => { if (l.isHemisphereLight || l.isDirectionalLight) { l.userData.full = l.userData.full || l.intensity; l.intensity = l.userData.full * (v ? .58 : 1); } }));
 const partyOver = id => { parties.delete(id); if (PT && !PT.mine && PT.id === id) { toast('The party is over'); fade(toTown); } roomDraw(); };
 function sendParty() { const h = JSON.stringify(packHome(S.home)); if (PT.sent === h) return; PT.sent = h; const m = h.length < 14000 ? packHome(S.home) : packHome(S.home, 0); Net.send({ k: 'pa', h: m }); const b = JSON.stringify([S.wins + S.rooms, S.snaps]); Net.send({ k: 'pb', w: S.wins + S.rooms, s: b.length < 14000 ? S.snaps : [] }); }
 function partyMsg(f, m, p) {
@@ -913,7 +932,7 @@ function goParty(id) {
 }
 function sitPal(p) { const s = p.s && p.in === 2 ? p.s : null, r = p.doll.root; if (s) { const k = s[4] === 2 ? 'lie' : s[4] === 3 ? 'keys' : 'sit'; r.rotation.order = 'YXZ'; r.position.set(s[0], s[1], s[2]); r.rotation.set(k === 'lie' ? -PI / 2 : 0, s[3], 0); if (p.doll.pose !== k) p.doll.play(k, 1e9); p.down = true; } else if (p.down) { p.down = false; p.doll.pose = null; r.rotation.x = 0; } }
 // what guests ask for. ok says whether you have given it to them yet
-const nearG = (g, r = 3.4) => Math.hypot(P.x - g.x, P.z - g.z) < r, OOH = ['What a lovely home!', 'Who does your decorating?', 'Best party on Maple Lane!', 'I could move in here.', 'Is there cake?', 'My feet will hurt tomorrow. Worth it.'];
+const nearG = (g, r = 3.4) => !FL && Math.hypot(P.x - g.x, P.z - g.z) < r, OOH = ['What a lovely home!', 'Who does your decorating?', 'Best party on Maple Lane!', 'I could move in here.', 'Is there cake?', 'My feet will hurt tomorrow. Worth it.'];
 function askFor(g) {
   const have = k => placed().some(q => DECOR[q.k].use === k), o = [{ t: 'Dance with me!', ok: () => me.pose === 'dance' && nearG(g) }, { t: 'Strike a pose with me!', ok: () => ['vogue', 'peace', 'hip', 'kiss'].includes(me.pose) && nearG(g) }];
   if (have('record')) { let i; do i = Math.floor(Math.random() * TRACKS.length); while (i === Snd.cur); o.push(...Array(2).fill({ t: `Can you play ${TRACKS[i][0]}?`, ok: () => Snd.cur === i })); } if (have('piano')) o.push({ t: 'Play us something on the piano!', ok: () => P.sit && P.sit.keys }); if (placed().some(q => DECOR[q.k].seat && !DECOR[q.k].use)) o.push({ t: 'Come and sit with us!', ok: () => P.sit && !P.sit.keys && !P.sit.lie });
@@ -925,11 +944,11 @@ function partyFrame(dt) {
   u.pts.forEach((p, i) => { p.color.setHSL((time * .13 + i * .27) % 1, .85, .55); p.intensity = 1.5 + .7 * Math.sin(time * 4 + i * 2); if (T.lit !== u) p.position.set([-3, 3, 7, 0][i], 2.6, [2.5, 3.5, 1, -2][i]); });
   if (T.mine && T.friends && (T.st += dt) > 1) { T.st = 0; sendParty(); }
   if (T.friends) {
-    const n = [...pals.values()].filter(p => p.in === 2 && p.w === T.id), dance = me.pose === 'dance' && n.some(p => p.doll.pose === 'dance'); T.mood = clamp(T.mood + (dance ? 7 : -.6) * dt, 0, 100);
+    const n = [...pals.values()].filter(p => p.in === 2 && p.w === T.id), dance = me.pose === 'dance' && n.some(p => p.fl === FL && p.doll.pose === 'dance'); T.mood = clamp(T.mood + (dance ? 7 : -.6) * dt, 0, 100);
     if (T.mood >= 100) { T.mood = 0; if (T.gifts < 5) { T.gifts++; pay(120); toast('Dance floor bonus: ' + cash(120)); Snd.fx('cheer'); burst(P.x, 2, P.z, 10); } else toast('Legendary dancing!'); }
     if (mode === 'inside') { bar(T.mine ? 'Your party' : T.n + '’s party', n.length ? n.length === 1 ? 'Dance together to lift the mood' : `${n.length + 1} people here. Dance together!` : 'Waiting for guests'); mood(T.mood); } return;
   }
-  if (T.t > PLEN) return endParty(true); let near = null, best = 2.4;
+  if (T.t > PLEN) return endParty(true); if (FL) { if (T.req) T.req.end += dt; T.mood = clamp(T.mood - .35 * dt, 0, 100); $('bub').hidden = true; if (mode === 'inside') { bar('Your party', 'Your guests are downstairs'); mood(T.mood); } return; } let near = null, best = 2.4;
   for (const g of T.guests) {
     if (T.t < g.at) continue; const r = g.doll.root; r.visible = mode === 'inside' || mode === 'decor';
     if (T.req && T.req.g === g && nearG(g, 2.6) && !g.sit) { g.v = 0; g.a = turn(g.a, Math.atan2(P.x - g.x, P.z - g.z), dt * 5); if (me.pose === 'dance' && g.doll.pose !== 'dance') g.doll.play('dance', 4); }
@@ -1119,6 +1138,6 @@ async function boot() {
   go(town); size(); hud(); setHud(false); show(); $('hud').hidden = true; $('bFs').hidden = !(fsOK || touch); document.body.classList.toggle('touch', touch); $('play').textContent = Net.askRoom ? 'Join your friends' : S.met ? 'Keep playing' : 'Play'; $('pals').hidden = !!Net.askRoom || Net.askHost; requestAnimationFrame(frame);
   $('play').onclick = () => { if (touch && fsOK && !fsOn()) full(true); Snd.place = S.place; Snd.pin = S.song >= 0; if (Snd.pin) Snd.cur = S.song; Snd.start(); Snd.toggle(S.sound); $('title').remove(); $('hud').hidden = false; if (S.met) { toTown(); return goRoom(); } toTown(); modal(`<h2>Welcome to Strut Street</h2><p>You have ${cash(S.money)} and a head full of ideas. Visit the shops around the square, then follow the red carpet to the Runway Hall. The three games on the south side pay cash too.</p><label class="f">What should we call you?<input type="text" id="nm" maxlength="16" placeholder="Your runway name"></label><p>${touch ? 'Walk with the left stick and look around with the right one. At a red ring, press ✕ to go in.' : 'Walk with the arrow keys (or W A S D), hold Shift to run, drag to look around, and press E at a red ring to go in. A PS5 controller works too: press any button on it.'}</p><div class="row"><button class="go" data-x data-pend>Let’s go</button></div>`); S.met = true; };
 }
-window.__game = { FX, orbit, get PT() { return PT; }, get HM() { return HM; }, parties, startContest, startParty, autoRoom, scoreRoom: (h, t) => scoreRoom(h, t), roomScore, get dec() { return dec; }, goInside, decorate, get inside() { return inside; }, aimAt, fits, spots: () => insideSpot(), get home() { return home; }, get car() { return car; }, goHome, drive, homeSpot: () => nearP, live, Net, pals, get FS() { return FS; }, callShow, styled: () => finish(), get S() { return S; }, P, step, me, get mode() { return mode; }, enter, PLACES, startShow, toTown, get act() { return act; }, tryPose, press: l => press(l), pollPad, pollTouch, vp, get cursor() { return cursor; }, pad, get notes() { return notes; }, get coins() { return coins; }, get queue() { return queue; }, orbit };
+window.__game = { get FL() { return FL; }, takeStairs, FX, orbit, get PT() { return PT; }, get HM() { return HM; }, parties, startContest, startParty, autoRoom, scoreRoom: (h, t) => scoreRoom(h, t), roomScore, get dec() { return dec; }, goInside, decorate, get inside() { return inside; }, aimAt, fits, spots: () => insideSpot(), get home() { return home; }, get car() { return car; }, goHome, drive, homeSpot: () => nearP, live, Net, pals, get FS() { return FS; }, callShow, styled: () => finish(), get S() { return S; }, P, step, me, get mode() { return mode; }, enter, PLACES, startShow, toTown, get act() { return act; }, tryPose, press: l => press(l), pollPad, pollTouch, vp, get cursor() { return cursor; }, pad, get notes() { return notes; }, get coins() { return coins; }, get queue() { return queue; }, orbit };
 boot();
 })();

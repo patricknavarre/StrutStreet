@@ -1,6 +1,6 @@
 // decor.js: the inside of the house and everything you can buy to put in it.
 // To add an item, give DECOR one more entry: a name, a price, a tab, how it is placed, its size in metres and a make() that models it.
-const ROOM = { w: 18, d: 13, h: 3.2 }, DECOR = {}, DECOR_MAX = 120;
+const ROOM = { w: 18, d: 13, h: 3.2 }, DECOR = {}, DECOR_MAX = 200;
 const DTABS = [['living', 'Living room'], ['bed', 'Bedroom'], ['kitchen', 'Kitchen'], ['walls', 'Walls and rugs'], ['small', 'Small touches'], ['show', 'Showpieces'], ['paint', 'Paint and floors'], ['store', 'Storage']];
 // how: floor, rug, wall, top (sits on furniture, or on the floor if fl), ceil. surf: height of a surface other things can stand on. seat: places to sit, [x, z]. sh: seat height
 const D = (k, n, price, tab, how, w, d, h, c, make, o = {}) => { DECOR[k] = Object.assign({ k, n, price, tab, how, w, d, h, c, make }, o); };
@@ -70,7 +70,7 @@ D('petbed', 'Pet bed', 120, 'show', 'floor', .95, .95, .28, '#ff9db8', (b, c, c2
 /* paint, wallpaper and floors. Each is bought once, then free to use in every room */
 const WALLS = { cream: ['Cream', 0, '#fff1e0'], blush: ['Blush', 80, '#ffc7d3'], butter: ['Butter', 80, '#ffe19a'], mint: ['Mint', 80, '#b9e6d3'], sky: ['Sky', 80, '#b5def3'], lilac: ['Lilac', 80, '#d5c6f0'], coral: ['Tomato', 80, '#e8695f'], wine: ['Wine', 80, '#6b2140'], stripe: ['Candy stripes', 200, '#ffd6e0', 'pinstripe', '#ff8fb0'], dots: ['Polka dots', 200, '#fff1e0', 'dots', '#e3372e'], floral: ['Garden floral', 250, '#cfe8f2', 'floral', '#ff5c9a'], hearts: ['Hearts', 250, '#ffe3ea', 'hearts', '#e3372e'], leopard: ['Leopard', 300, '#f0cf96', 'leopard', '#4a2a22'] };
 const FLOORS = { oak: ['Oak boards', 0], walnut: ['Walnut boards', 200], herring: ['Herringbone', 350], checkp: ['Pink checkerboard', 300], checkb: ['Black and white check', 300], marble: ['Marble', 500], carpet: ['Pink carpet', 250], terrazzo: ['Terrazzo', 400] };
-const ROOMS = { living: 'Living room', bed: 'Bedroom', kitchen: 'Kitchen' };
+const ROOMS = { living: 'Living room', bed: 'Bedroom', kitchen: 'Kitchen' }, UPROOMS = { loft: 'Loft', suite: 'Big bedroom', guest: 'Guest room', bath: 'Bathroom' }, ALLROOMS = Object.assign({}, ROOMS, UPROOMS);
 function wallMat(k) { const w = WALLS[k] || WALLS.cream, id = 'wall' + k; if (matCache[id]) return matCache[id]; const o = { roughness: .92, envMapIntensity: .1 }; if (w[3]) o.map = canvasTex(256, 256, (x, s) => { x.fillStyle = w[2]; x.fillRect(0, 0, s, s); PATTERNS[w[3]](x, s, w[2], w[4]); }); else o.color = C(w[2]); return matCache[id] = new THREE.MeshStandardMaterial(o); }
 function floorMat(k) {
   if (!FLOORS[k]) k = 'oak'; const id = 'floor' + k; if (matCache[id]) return matCache[id]; const r = rnd(5);
@@ -83,38 +83,78 @@ function floorMat(k) {
 /* ---------- the rooms: living room across the front and middle, bedroom back left, kitchen back right, closet front left ---------- */
 const obb = (x0, x1, z0, z1) => ({ x: (x0 + x1) / 2, z: (z0 + z1) / 2, hw: (x1 - x0) / 2, hd: (z1 - z0) / 2, c: 1, s: 0 });
 const PARTS = [obb(-3.1, -2.9, -6.5, -.5), obb(-9, -5.4, -.6, -.4), obb(-3.9, -2.9, -.6, -.4), obb(2.9, 3.1, -6.5, -3.4), obb(-6.1, -5.9, 3.9, 6.5), obb(-9, -5.9, 1.9, 2.1)];
-const FIXED = PARTS.concat([obb(4.4, 9, -6.5, -5.8), obb(-9, -6, 2, 6.5)]), CLEAR = [obb(-.9, .9, 5.4, 6.5), obb(-5.4, -3.9, -1.1, .1)]; // built-ins, and doorways to keep free
+const STAIR = obb(1.7, 2.9, -6.5, -2); // against the kitchen wall. Upstairs, the same spot is the stairwell
+const FIXED = PARTS.concat([STAIR, obb(4.4, 9, -6.5, -5.8), obb(-9, -6, 2, 6.5)]), CLEAR = [obb(-.9, .9, 5.4, 6.5), obb(-5.4, -3.9, -1.1, .1), obb(1.7, 2.9, -2, -1)]; // built-ins, and doorways to keep free
 // parts of each wall that pictures cannot cover, [from, to, bottom, top]. Sides: 0 back, 1 left, 2 right, 3 front
-const NOPIC = [[[-6.9, -5.1, .8, 2.5], [-.9, .9, .8, 2.5], [4.3, 9, 0, 3.2], [-3.2, -2.8, 0, 3.2], [2.8, 3.2, 0, 3.2]], [[-4.4, -2.6, .8, 2.5], [1.8, 6.5, 0, 3.2], [-.7, -.3, 0, 3.2]], [[2.1, 3.9, .8, 2.5], [-6.5, -5.7, 0, 3.2]], [[-1.1, 1.1, 0, 2.6], [-4.4, -2.6, .8, 2.5], [3.6, 5.4, .8, 2.5], [-9, -5.8, 0, 3.2]]];
+const NOPIC = [[[-6.9, -5.1, .8, 2.5], [-.9, .9, .8, 2.5], [4.3, 9, 0, 3.2], [-3.2, -2.8, 0, 3.2], [1.65, 3.2, 0, 3.2]], [[-4.4, -2.6, .8, 2.5], [1.8, 6.5, 0, 3.2], [-.7, -.3, 0, 3.2]], [[2.1, 3.9, .8, 2.5], [-6.5, -5.7, 0, 3.2]], [[-1.1, 1.1, 0, 2.6], [-4.4, -2.6, .8, 2.5], [3.6, 5.4, .8, 2.5], [-9, -5.8, 0, 3.2]]];
 const SIDE = [{ x: 0, z: -6.5, r: 0 }, { x: -9, z: 0, r: PI / 2 }, { x: 9, z: 0, r: -PI / 2 }, { x: 0, z: 6.5, r: PI }];
-function buildInside() {
+// Everything the game needs to know about each floor: solid walls, built-ins, doorways, where pictures can't go, and what blocks your way
+const low = (...a) => Object.assign(obb(...a), { low: 1 });
+const UPARTS = [obb(-2.1, -1.9, -6.5, -.5), obb(-9, -4.3, -.6, -.4), obb(-2.6, -1.9, -.6, -.4), obb(2.9, 3.1, -6.5, -.5), obb(2.9, 4.2, -.6, -.4), obb(5.9, 9, -.6, -.4), obb(4.9, 5.1, 1.9, 6.5), obb(4.9, 5.6, 1.9, 2.1), obb(7.3, 9, 1.9, 2.1)];
+const WELL = obb(1.55, 2.9, -5.4, -1.85), TUB = obb(7.95, 9, 3.2, 5.3), UBUILT = [obb(5.8, 7.4, 5.9, 6.5), obb(8.2, 9, 2.2, 2.85)];
+const PLAN = [
+  { rooms: ROOMS, first: 'living', norug: PARTS.concat([STAIR]), fixed: FIXED, clear: CLEAR, nopic: NOPIC, walls: PARTS.concat([STAIR, low(4.4, 9, -6.5, -5.85), low(-9, -8.5, 2.4, 6.2), low(-8.8, -6.3, 2.1, 2.65)]) },
+  { rooms: UPROOMS, first: 'loft', norug: UPARTS.concat([WELL, TUB]), fixed: UPARTS.concat([WELL, TUB], UBUILT), clear: [obb(-4.3, -2.6, -1.1, .1), obb(4.2, 5.9, -1.1, .1), obb(5.6, 7.3, 1.4, 2.6), obb(.7, 2.9, -6.5, -5.4)], walls: UPARTS.concat([low(1.55, 2.9, -5.4, -1.85), low(7.95, 9, 3.2, 5.3), low(5.8, 7.4, 5.9, 6.5), low(8.2, 9, 2.2, 2.85)]),
+    nopic: [[[-6.4, -4.6, .8, 2.5], [-.9, .9, .8, 2.5], [5.1, 6.9, .8, 2.5], [-2.2, -1.8, 0, 3.2], [2.8, 3.2, 0, 3.2]], [[-4.4, -2.6, .8, 2.5], [2.1, 3.9, .8, 2.5], [-.7, -.3, 0, 3.2]], [[-4.4, -2.6, .8, 2.5], [-.7, -.3, 0, 3.2], [1.8, 2.2, 0, 3.2], [2.1, 5.4, 0, 1.2]], [[-6.4, -4.6, .8, 2.5], [-1.9, -.1, .8, 2.5], [2.1, 3.9, .8, 2.5], [4.8, 5.2, 0, 3.2], [5.7, 7.5, 0, 2.6], [7.5, 9, .8, 2.5]]] }
+];
+// fourteen steps with a red runner, a handrail and posts. y is the height of the floor they start from
+function stairs(g, y, rail) {
+  const b = new Batch(), n = 14, run = 3.4 / n, up = ROOM.h / n, wh = flat('#fffaf4'), gold = GOLD(), w = 1.15, x = 2.32; for (let i = 0; i < n; i++) { const z = -2 - run * (i + .5), h = up * (i + 1); b.add(box(w, h - .04, run, x, y + (h - .04) / 2, z), wh); b.add(box(w + .06, .045, run + .03, x, y + h - .02, z + .015), kind('#d9a06a', 'PLANK', .5)); b.add(box(.66, .012, run + .035, x, y + h + .006, z + .015), cloth('#e3372e')); b.add(box(.66, up, .012, x, y + h - up / 2, z + run / 2 + .034), cloth('#e3372e')); }
+  if (rail) { for (let i = 0; i < n; i += 1) { const z = -2 - run * (i + .5), h = up * (i + 1); b.add(rod(.014, .014, .82, 1.79, y + h + .41, z), wh); } const L = Math.hypot(3.4, ROOM.h) - .1, a = Math.atan2(ROOM.h, 3.4); b.add(box(.07, .06, L, 0, 0, 0).rotateX(a).translate(1.79, y + ROOM.h / 2 + .95, -3.7), kind('#a8643c', 'PLANK', .5)); b.add(box(.13, 1.2, .13, 1.79, y + .6, -1.93), wh); b.add(ball(.09, 1.79, y + 1.27, -1.93), gold); b.add(box(w + .02, ROOM.h - .05, 1.1, x, y + ROOM.h / 2, -5.95), wh); b.add(box(.02, 1.9, .7, 1.735, y + .97, -5.95), flat('#ffb3c8', .5)); b.add(ball(.035, 1.7, y + 1, -5.68), gold); }
+  b.flush(g);
+}
+function buildInside(floor = 0) {
   const s = new THREE.Scene(), b = new Batch(), H = ROOM.h; s.background = C('#ffd9cf');
   s.add(new THREE.HemisphereLight(C('#fff2ea'), C('#f0c4b4'), .5)); const sun = new THREE.DirectionalLight(C('#fff0d8'), .62); sun.position.set(6, 13, 9); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -11, right: 11, top: 9, bottom: -9, near: 1, far: 30 }); sun.shadow.normalBias = .03; sun.shadow.bias = -.0004; s.add(sun, sun.target); s.userData.sun = null;
   const quad = (w, h, k = 1) => { const g = new THREE.PlaneGeometry(w, h), u = g.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, u.getX(i) * w / 2 * k, u.getY(i) * h / 2 * k); return g; };
   const fin = { walls: [], floors: [] }, plane = (list, room, g, x, y, z, ry, side) => { const m = new THREE.Mesh(g, wallMat('cream')); m.position.set(x, y, z); if (ry === null) m.rotation.x = -PI / 2; else m.rotation.y = ry; m.receiveShadow = true; m.userData.room = room; (side !== undefined ? sides[side] : s).add(m); list.push(m); };
   const sides = [0, 1, 2, 3].map(() => { const g = new THREE.Group(); s.add(g); return g; });
   // floors and outer walls. Walls face inwards only, so you can always see in from outside
-  plane(fin.floors, 'bed', quad(6, 6), -6, 0, -3.5, null); plane(fin.floors, 'kitchen', quad(6, 6), 6, 0, -3.5, null); plane(fin.floors, 'living', quad(6, 6), 0, 0, -3.5, null); plane(fin.floors, 'living', quad(18, 7), 0, 0, 3, null);
-  plane(fin.walls, 'bed', quad(6, H), -6, H / 2, -6.5, 0, 0); plane(fin.walls, 'living', quad(6, H), 0, H / 2, -6.5, 0, 0); plane(fin.walls, 'kitchen', quad(6, H), 6, H / 2, -6.5, 0, 0);
-  plane(fin.walls, 'bed', quad(6, H), -9, H / 2, -3.5, PI / 2, 1); plane(fin.walls, 'living', quad(7, H), -9, H / 2, 3, PI / 2, 1); plane(fin.walls, 'kitchen', quad(6, H), 9, H / 2, -3.5, -PI / 2, 2); plane(fin.walls, 'living', quad(7, H), 9, H / 2, 3, -PI / 2, 2); plane(fin.walls, 'living', quad(18, H), 0, H / 2, 6.5, PI, 3);
-  const ceil = new THREE.Mesh(new THREE.PlaneGeometry(18, 13).rotateX(PI / 2), new THREE.MeshStandardMaterial({ color: C('#fffaf4'), roughness: 1, emissive: C('#5a4640') })); ceil.position.y = H; s.add(ceil);
+  if (!floor) {
+    plane(fin.floors, 'bed', quad(6, 6), -6, 0, -3.5, null); plane(fin.floors, 'kitchen', quad(6, 6), 6, 0, -3.5, null); plane(fin.floors, 'living', quad(6, 6), 0, 0, -3.5, null); plane(fin.floors, 'living', quad(18, 7), 0, 0, 3, null);
+    plane(fin.walls, 'bed', quad(6, H), -6, H / 2, -6.5, 0, 0); plane(fin.walls, 'living', quad(6, H), 0, H / 2, -6.5, 0, 0); plane(fin.walls, 'kitchen', quad(6, H), 6, H / 2, -6.5, 0, 0);
+    plane(fin.walls, 'bed', quad(6, H), -9, H / 2, -3.5, PI / 2, 1); plane(fin.walls, 'living', quad(7, H), -9, H / 2, 3, PI / 2, 1); plane(fin.walls, 'kitchen', quad(6, H), 9, H / 2, -3.5, -PI / 2, 2); plane(fin.walls, 'living', quad(7, H), 9, H / 2, 3, -PI / 2, 2); plane(fin.walls, 'living', quad(18, H), 0, H / 2, 6.5, PI, 3);
+  } else { // upstairs: big bedroom back left, landing in the middle, guest room back right, bathroom front right, and the loft everywhere else
+    const F = (room, x0, x1, z0, z1) => plane(fin.floors, room, quad(x1 - x0, z1 - z0), (x0 + x1) / 2, 0, (z0 + z1) / 2, null), B = (room, side, a, b) => { const q = SIDE[side], m = (a + b) / 2, flat = side === 0 || side === 3; plane(fin.walls, room, quad(b - a, H), flat ? m : q.x, H / 2, flat ? q.z : m, q.r, side); };
+    F('suite', -9, -2, -6.5, -.5); F('guest', 3, 9, -6.5, -.5); F('bath', 5, 9, 2, 6.5); F('loft', -2, 1.72, -6.5, -.5); F('loft', 1.72, 3, -6.5, -5.4); F('loft', 1.72, 3, -2, -.5); F('loft', -9, 5, -.5, 6.5); F('loft', 5, 9, -.5, 2);
+    B('suite', 0, -9, -2); B('loft', 0, -2, 3); B('guest', 0, 3, 9); B('suite', 1, -6.5, -.5); B('loft', 1, -.5, 6.5); B('guest', 2, -6.5, -.5); B('loft', 2, -.5, 2); B('bath', 2, 2, 6.5); B('loft', 3, -9, 5); B('bath', 3, 5, 9);
+  }
+  const ceilM = new THREE.MeshStandardMaterial({ color: C('#fffaf4'), roughness: 1, emissive: C('#5a4640') }), lid = (x0, x1, z0, z1, y = H) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, z1 - z0).rotateX(PI / 2), ceilM); m.position.set((x0 + x1) / 2, y, (z0 + z1) / 2); return m; }, shaft = new THREE.Group(); s.add(shaft);
+  if (floor) s.add(lid(-9, 9, -6.5, 6.5)); else { // the ceiling opens above the stairs, and you can see up into the light
+    s.add(lid(-9, 1.7, -6.5, 6.5), lid(2.9, 9, -6.5, 6.5), lid(1.7, 2.9, -2, 6.5)); shaft.add(lid(1.7, 2.9, -6.5, -2, H + 1.7)); const sm = flat('#ffe9dc', .9); for (const [w, x, z, ry] of [[4.5, 1.7, -4.25, PI / 2], [4.5, 2.9, -4.25, -PI / 2], [1.2, 2.3, -6.5, 0], [1.2, 2.3, -2, PI]]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, 1.7), sm); m.position.set(x, H + .85, z); m.rotation.y = ry; shaft.add(m); }
+  }
   const wh = flat('#fffaf4'), sky = glowOf('#bfe6f7'), red = flat('#d9483c'), gold = GOLD();
   const win = (g, x, z, ry) => { const w = new Batch(); w.add(new THREE.PlaneGeometry(1.5, 1.5).translate(0, 1.65, .012), sky); w.add(ball(.35, -.35, 1.25, .013, 1, .6, .01), glowOf('#9ad07a')); w.add(ball(.42, .3, 1.2, .013, 1, .55, .01), glowOf('#7cc465')); for (const [W, h, X, Y] of [[1.7, .1, 0, 2.45], [1.7, .1, 0, .85], [.1, 1.7, -.8, 1.65], [.1, 1.7, .8, 1.65], [.05, 1.5, 0, 1.65], [1.5, .05, 0, 1.65]]) w.add(box(W, h, .08, X, Y, .03), wh); w.add(box(1.8, .06, .22, 0, .8, .1), wh); w.add(new THREE.CylinderGeometry(.02, .02, 2.2, 8).rotateZ(PI / 2).translate(0, 2.66, .14), gold); for (const q of [-1, 1]) w.add(surf(8, 24, (a, t) => { const u = a / TAU; return [q * (1.02 - u * .34), 2.64 - t * 2, .14 + .035 * Math.sin(a * 5)]; }), cloth('#ff9db8')); const G = new THREE.Group(); w.flush(G); G.position.set(x, 0, z); G.rotation.y = ry; g.add(G); };
+  if (floor) { win(sides[0], -5.5, -6.5, 0); win(sides[0], 0, -6.5, 0); win(sides[0], 6, -6.5, 0); win(sides[1], -9, -3.5, PI / 2); win(sides[1], -9, 3, PI / 2); win(sides[2], 9, -3.5, -PI / 2); win(sides[3], -5.5, 6.5, PI); win(sides[3], -1, 6.5, PI); win(sides[3], 3, 6.5, PI); win(sides[3], 8.2, 6.5, PI); } else {
   win(sides[0], -6, -6.5, 0); win(sides[0], 0, -6.5, 0); win(sides[1], -9, -3.5, PI / 2); win(sides[2], 9, 3, -PI / 2); win(sides[3], -3.5, 6.5, PI); win(sides[3], 4.5, 6.5, PI);
   { const d = new Batch(); d.add(box(1.5, 2.55, .08, 0, 1.27, .03), wh); d.add(box(1.2, 2.3, .1, 0, 1.17, .04), red); d.add(ball(.05, -.45, 1.1, .12), gold); d.add(new THREE.CircleGeometry(.3, 24).translate(0, 1.75, .1), sky); d.flush(sides[3]); sides[3].children.slice(-4).forEach(m => { m.position.z = 6.5; m.rotation.y = PI; }); }
-  b.add(bx(1.5, .015, .8, 0, 0, 5.85), cloth('#e3372e', 'check', '#ffb3c4'));
+  }
+  if (!floor) b.add(bx(1.5, .015, .8, 0, 0, 5.85), cloth('#e3372e', 'check', '#ffb3c4'));
   // skirting on the outer walls
   for (const [i, L] of [[0, 18], [1, 13], [2, 13], [3, 18]]) { const k = new THREE.Mesh(new THREE.PlaneGeometry(L, .14), wh), q = SIDE[i]; k.position.set(q.x + Math.sin(q.r) * .012, .07, q.z + Math.cos(q.r) * .012); k.rotation.y = q.r; sides[i].add(k); }
   // inner walls: these drop down in decorate mode
-  const cut = new THREE.Group(), cb = new Batch(); for (const p of PARTS) { cb.add(bx(p.hw * 2, H, p.hd * 2, p.x, 0, p.z), wh); } cb.add(bx(1.5, H - 2.3, .2, -4.65, 2.3, -.5), wh); for (const x of [-5.42, -3.88]) cb.add(bx(.1, 2.35, .26, x, 0, -.5), gold); cb.flush(cut); s.add(cut);
+  const cut = new THREE.Group(), cb = new Batch(); for (const p of floor ? UPARTS : PARTS) { cb.add(bx(p.hw * 2, H, p.hd * 2, p.x, 0, p.z), wh); } for (const [x0, x1, z] of floor ? [[-4.3, -2.6, -.5], [4.2, 5.9, -.5], [5.6, 7.3, 2]] : [[-5.4, -3.9, -.5]]) { cb.add(bx(x1 - x0, H - 2.3, .2, (x0 + x1) / 2, 2.3, z), wh); cb.add(bx(x1 - x0 + .12, .08, .26, (x0 + x1) / 2, 2.3, z), gold); for (const x of [x0 - .02, x1 + .02]) cb.add(bx(.1, 2.35, .26, x, 0, z), gold); }
+  if (!floor) stairs(cut, 0, true); else { const oak = kind('#a8643c', 'PLANK', .5), post = (x, z) => { cb.add(bx(.12, 1.08, .12, x, 0, z), wh); cb.add(ball(.08, x, 1.14, z), gold); }; for (let i = 0; i < 13; i++) cb.add(bx(.03, .94, .03, 1.65, 0, -5.2 + i * .264), wh); for (let i = 0; i < 5; i++) cb.add(bx(.03, .94, .03, 1.85 + i * .24, 0, -1.92), wh); cb.add(bx(.08, .06, 3.4, 1.65, .92, -3.64), oak); cb.add(bx(1.2, .06, .08, 2.28, .92, -1.92), oak); for (const [x, z] of [[1.65, -5.34], [1.65, -1.92], [2.85, -1.92]]) post(x, z); }
+  cb.flush(cut); s.add(cut);
+  if (floor) {
+    // the stairwell, with the steps going down into it
+    stairs(s, -H, false); const w = new Batch(), sm = flat('#ffe9dc', .9); w.add(box(.04, H, 3.5, 1.7, -H / 2 - .02, -3.7), sm); w.add(box(.04, H, 3.5, 2.92, -H / 2 - .02, -3.7), sm);
+    // the bathroom: a clawfoot tub full of bubbles, a washstand and mirror, and a loo
+    const pink = flat('#ff9db8', .25, .1), china = flat('#ffffff', .12, .05); china.side = THREE.DoubleSide; const tub = (k, y0, h) => surf(12, 36, (a, t) => { const q = k * (.74 + .26 * Math.sin(t * PI / 2)); return [8.45 + Math.cos(a) * .44 * q, y0 + t * h, 4.25 + Math.sin(a) * .98 * q]; }); w.add(tub(1, .16, .5), pink); w.add(tub(.9, .22, .45), china); { const t = new THREE.TorusGeometry(1, .06, 10, 44).rotateX(PI / 2).scale(.43, .9, .97); w.add(t.translate(8.45, .67, 4.25), china); }
+    w.add(new THREE.CircleGeometry(1, 30).rotateX(-PI / 2).scale(.37, 1, .84).translate(8.45, .53, 4.25), flat('#a9e3f2', .08, .1)); const rr = rnd(9); for (let i = 0; i < 46; i++) { const a = rr() * TAU, q = Math.sqrt(rr()); w.add(ball(.05 + rr() * .07, 8.45 + Math.cos(a) * q * .32, .56 + rr() * .05, 4.25 + Math.sin(a) * q * .76), flat('#fffafd', .2, .1)); } for (const x of [8.2, 8.7]) for (const z of [3.6, 4.9]) w.add(ball(.07, x, .09, z, 1, 1.3, 1), gold); w.add(lock([[8.45, .02, 5.28], [8.45, .95, 5.28], [8.45, 1.02, 5.18], [8.45, .92, 5.02]], .024, 1, 8, 16), gold); w.add(rod(.55, .55, .02, 7.3, .011, 4.2, 32), cloth('#ffc93d'));
+    w.add(bx(1.5, .78, .54, 6.6, .02, 6.2), flat('#7fd1c7', .45)); w.add(bx(1.6, .06, .6, 6.6, .8, 6.19), china); w.add(rod(.23, .2, .06, 6.6, .865, 6.16, 30), china); w.add(rod(.19, .19, .012, 6.6, .9, 6.16, 30), flat('#a9e3f2', .08)); for (const q of [-.37, .37]) { w.add(bx(.66, .62, .02, 6.6 + q, .1, 5.925), flat('#9be0d7', .45)); w.add(ball(.022, 6.6 + q * .35, .44, 5.9), gold); } w.add(lock([[6.6, .86, 6.4], [6.6, 1.06, 6.4], [6.6, 1.08, 6.3], [6.6, 1.01, 6.24]], .016, 1, 8, 12), gold);
+    w.add(rod(.2, .16, .38, 8.6, .2, 2.5, 24), china); w.add(rod(.23, .22, .05, 8.55, .41, 2.5, 28), flat('#ff9db8', .3)); w.add(bx(.2, .5, .46, 8.87, .38, 2.5), china); w.add(bx(.03, .02, .08, 8.76, .8, 2.62), gold); w.flush(s);
+    const m = new Batch(); m.add(new THREE.CircleGeometry(.52, 40).scale(1, 1.15, 1).rotateY(PI).translate(6.6, 1.72, 6.47), flat('#e9f4f8', .03, 1)); m.add(new THREE.TorusGeometry(.53, .035, 10, 44).scale(1, 1.15, 1).translate(6.6, 1.72, 6.46), gold); m.flush(sides[3]);
+  } else {
   // built-in kitchen along the back
   const k = new Batch(), cab = flat('#ff9db8', .5), top = flat('#fff6ee', .25), steel = flat('#d8dbe2', .25, .8); k.add(bx(4.55, .84, .62, 6.7, .04, -6.17), cab); k.add(bx(4.6, .06, .7, 6.7, .88, -6.15), top); for (let i = 0; i < 6; i++) { k.add(bx(.68, .7, .02, 4.8 + i * .76, .1, -5.855), flat('#ffb3c8', .5)); k.add(bx(.16, .02, .03, 4.8 + i * .76, .7, -5.84), gold); } k.add(bx(.74, .02, .56, 7.9, .935, -6.17), INK()); for (const x of [7.73, 8.07]) for (const z of [-6.3, -6.04]) k.add(new THREE.TorusGeometry(.09, .012, 6, 20).rotateX(PI / 2).translate(x, .965, z), steel); k.add(bx(.7, .02, .42, 5.6, .935, -6.12), steel); k.add(lock([[5.6, .94, -6.38], [5.6, 1.28, -6.38], [5.6, 1.3, -6.2], [5.6, 1.2, -6.16]], .018, 1, 8, 14), steel); for (const x of [4.9, 6.1, 7.0]) { k.add(bx(1, .7, .34, x, 1.75, -6.33), cab); k.add(bx(.92, .62, .02, x, 1.79, -6.155), flat('#ffb3c8', .5)); } k.add(bx(.8, .5, .45, 7.9, 1.95, -6.27), steel); for (let i = 0; i < 3; i++) k.add(rod(.05, .045, .14, 6.6 + i * .16, 1.01, -6.3), flat(['#e3372e', '#ffc93d', '#2fb7b0'][i], .4)); k.flush(s);
   // the closet: rails, shoes and a rug
   for (const [x, z, r] of [[-8.72, 4.3, PI / 2], [-7.5, 2.42, 0]]) b.at(x, z, r, () => { const L = r ? 3.6 : 2.4; b.add(new THREE.CylinderGeometry(.02, .02, L, 8).rotateZ(PI / 2).translate(0, 1.75, 0), gold); b.add(bx(L, .05, .4, 0, 2.05, -.02), OAK()); b.add(bx(L, .05, .36, 0, .22, 0), OAK()); const P = ['#e3372e', '#ffc93d', '#fff6ee', '#2fb7b0', '#8f1535', '#7fc8f2', '#ff5c9a', '#7a3fb0', '#1f8a5b', '#f7e3c8'], n = Math.floor(L / .16); for (let i = 0; i < n; i++) b.add(pillow(.42, .75 + i % 3 * .16, .07, 0, 0, 0).rotateY(PI / 2).translate(-L / 2 + .12 + i * .16, .9 - i % 3 * .16, 0), cloth(P[(i * 3) % 10])); for (let i = 0; i < L / .3 - 1; i++) b.add(merge([foot(.006, { top: .55, sole: .006, toe: .02 }), rod(.013, .006, .1, 0, -.115, -.045)]).rotateX(.6).scale(1.15, 1.15, 1.15).translate(-L / 2 + .25 + i * .3, .42, 0), flat(P[(i * 7 + 2) % 10], .4)); for (let i = 0; i < 4; i++) b.add(rod(.16, .16, .18, -L / 2 + .4 + i * .6, 2.17, 0, 20), flat(P[(i * 3 + 1) % 10], .6)); });
-  b.add(rod(.8, .8, .012, -7.4, .008, 4.4, 36), cloth('#ffb3cf')); b.flush(s);
+  b.add(rod(.8, .8, .012, -7.4, .008, 4.4, 36), cloth('#ffb3cf')); }
+  b.flush(s);
   // four lamps' worth of real light, shared out among whatever glows
   const pts = [0, 1, 2, 3].map(() => { const l = new THREE.PointLight(0xffffff, 0, 5.5, 1.6); l.position.set(0, 2, 0); s.add(l); return l; });
-  Object.assign(s.userData, { fin, sides, cut, pts }); return s;
+  Object.assign(s.userData, { fin, sides, cut, pts, shaft }); return s;
 }
 // one bought item, as a group that can be moved about
 // a lively partner colour: the same family, turned a little and deeper; dark colours get a pale one

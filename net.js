@@ -2,7 +2,7 @@
 // One player opens a room and shares a link. Browsers connect directly (WebRTC through PeerJS, whose free public server only introduces them).
 // The player who opened the room passes messages between the others and keeps shows in step.
 const Net = (() => {
-  const HOME = 'https://patricknavarre.github.io/StrutStreet/', PRE = 'strutstreet-', PROTO = 2, MAX = 4;
+  const HOME = 'https://patricknavarre.github.io/StrutStreet/', PRE = 'strutstreet-', PROTO = 3, MAX = 4;
   const qs = new URLSearchParams(location.search), ok = !window.claude && /^http/.test(location.protocol);
   const local = /^(localhost|127\.)/.test(location.hostname) && /broker=(\d+)/.exec(location.hash);
   const N = { ok, HOME, MAX, on: false, host: false, id: 0, code: '', busy: 0, players: new Map(), hello: () => ({}), onMsg() { }, onChange() { }, onLost() { }, onStatus() { }, onJoin() { }, onLeave() { }, askRoom: '', askHost: qs.has('host') };

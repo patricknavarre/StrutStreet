@@ -57,7 +57,7 @@ void main(){ vec3 c = texture2D(a, u).rgb; float k = mix(1., texture2D(ao, u).x,
   l = dot(c, vec3(.2126, .7152, .0722)); c = mix(vec3(l), c, sat); c *= mix(lo, hi, smoothstep(.0, .75, l)); c = max(c, 0.); c = pow(c, vec3(1. / 2.2)); c = mix(c, c * c * (3. - 2. * c), con); vec2 q = (u - .5) * vec2(min(asp, 1.6), 1.); c *= 1. - vig * smoothstep(.35, 1.15, length(q));
   c += (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))) - .5) / 255.; gl_FragColor = vec4(c, 1.); }`, { a: null, ao: null, bl: null, aok: 1, blk: .3, ex: 1, sat: 1.1, con: .3, vig: .25, lo: new THREE.Vector3(1, 1, 1), hi: new THREE.Vector3(1, 1, 1), asp: 1 });
   const LOOK = { // exposure, saturation, contrast, glow, contact shadow, vignette, shadow tint, highlight tint
-    town: [1.04, 1.09, .27, .34, 1, .22, [.94, .97, 1.08], [1.03, 1, .96]], home: [1.04, 1.07, .27, .3, 1, .2, [.94, .98, 1.06], [1.03, 1, .95]], inside: [1.06, 1.05, .24, .36, 1, .24, [.97, .97, 1.06], [1, 1, .99]],
+    town: [1.04, 1.09, .27, .34, 1, .22, [.94, .97, 1.08], [1.03, 1, .96]], home: [1.04, 1.07, .27, .3, 1, .2, [.94, .98, 1.06], [1.03, 1, .95]], inside: [1.17, 1.07, .22, .36, .8, .24, [.97, .97, 1.06], [1, 1, .99]],
     stage: [1.06, 1.1, .3, .62, .9, .42, [1.02, .92, 1.1], [1.02, .99, 1]], studio: [1, 1.1, .24, .4, .9, .16, [1, .97, 1.04], [1.01, 1, .99]]
   };
   let R = null, main = null, half = [], bl = [], up = [], white = null, w = 0, h = 0, level = 0, base = 1, slow = 0, n = 0, auto = true, floaty = false;
