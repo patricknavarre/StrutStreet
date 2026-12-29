@@ -3,10 +3,20 @@
 const FX = (() => {
   /* ---------- surfaces: patterns made in the shader, so nothing has to download ---------- */
   const K = THREE.ShaderChunk, G = (k, a) => { K[k] += '\n#ifdef STANDARD\n' + a + '\n#endif\n'; };
-  G('common', `varying vec3 vObj;
+  G('common', `#ifdef HAIR
+varying vec3 vTan; varying vec3 vInf; uniform vec3 uHi;
+#endif
+varying vec3 vObj;
 float h31(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
 float vnoise(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(h31(i),h31(i+vec3(1,0,0)),f.x),mix(h31(i+vec3(0,1,0)),h31(i+vec3(1,1,0)),f.x),f.y),mix(mix(h31(i+vec3(0,0,1)),h31(i+vec3(1,0,1)),f.x),mix(h31(i+vec3(0,1,1)),h31(i+vec3(1,1,1)),f.x),f.y),f.z);}`);
-  G('begin_vertex', 'vObj = position;');
+  G('begin_vertex', `vObj = position;
+#ifdef HAIR
+#ifdef HAIRSOLID
+  { float k = smoothstep(-.12, -.6, position.y); vTan = normalize(normalMatrix * vec3(0., -1., 0.)); vInf = vec3(k, 1., .5); transformed += uSw * k * 1.1; }
+#else
+  vTan = normalize(normalMatrix * tang); vInf = inf; transformed += uSw * inf.x * 1.25; transformed.xz += inf.x * .0075 * vec2(sin(uT * 1.7 + position.x * 24. + position.y * 7.), cos(uT * 1.3 + position.z * 21. + position.y * 6.));
+#endif
+#endif`); K.uv_pars_vertex = '#if defined(STANDARD) && defined(HAIR)\nuniform vec3 uSw; uniform float uT;\n#ifndef HAIRSOLID\nattribute vec3 tang; attribute vec3 inf;\n#endif\n#endif\n' + K.uv_pars_vertex;
   G('color_fragment', `float grain = vnoise(vObj * 3.1) * .6 + vnoise(vObj * 13.) * .4, bump = 0.; // broad patches and fine speckle
 #if defined(LEAF)
   float lf = vnoise(vObj * 5.5) * .6 + vnoise(vObj * 15.) * .4; diffuseColor.rgb *= .62 + .72 * lf; diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.18, 1.1, .7), smoothstep(.5, .85, lf)); bump = lf * .09;
@@ -18,16 +28,34 @@ float vnoise(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(m
   float wg = vnoise(vec3(vObj.x * 2., vObj.y * 34., vObj.z * 34.)) * .5 + vnoise(vec3(vObj.xz * 4., vObj.y * 9.)) * .5; diffuseColor.rgb *= .74 + .42 * wg; bump = wg * .006;
 #elif defined(LAWN)
   float g1 = vnoise(vObj * .35), g2 = vnoise(vObj * 2.2), g3 = vnoise(vObj * 26.); diffuseColor.rgb *= .5 + .24 * g1 + .2 * g2 + .3 * g3; diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.12, 1.03, .8), g1 * .5); bump = g3 * .02;
+#elif defined(HAIR)
+#ifndef HAIRSOLID
+  diffuseColor.rgb *= vInf.y * mix(.5, 1.12, smoothstep(0., .45, vInf.z));
+#else
+  diffuseColor.rgb *= .82 + .36 * vnoise(vObj * vec3(90., 14., 90.));
+#endif
+#elif defined(SKIN)
+  diffuseColor.rgb *= .97 + .06 * grain; bump = vnoise(vObj * 420.) * .00022;
 #elif defined(RIM)
-  diffuseColor.rgb *= .985 + .03 * grain;
+  diffuseColor.rgb *= .97 + .05 * grain; bump = (vnoise(vObj * vec3(11., 17., 11.) + 3.) * .7 + vnoise(vObj * vec3(26., 13., 26.)) * .3) * .0075; // soft folds in the cloth
 #else
   diffuseColor.rgb *= .95 + .09 * grain; bump = grain * .0025;
 #endif`);
   G('roughnessmap_fragment', 'roughnessFactor = clamp(roughnessFactor * (.88 + .24 * grain), .04, 1.);');
-  G('normal_fragment_maps', `#ifndef RIM
+  G('normal_fragment_maps', `#if !defined(HAIR)
   { vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition), bA = cross(sy, normal), bB = cross(normal, sx); float dt = dot(sx, bA), hx = dFdx(bump), hy = dFdy(bump), near1 = 1. - smoothstep(9., 34., vViewPosition.z); vec3 gr = sign(dt) * (hx * bA + hy * bB) * near1; vec3 bn = normalize(abs(dt) * normal - gr); if (abs(dt) > 1e-12) normal = bn; }
 #endif`);
-  K.tonemapping_fragment = `#if defined(STANDARD) && defined(RIM)
+  K.tonemapping_fragment = `#if defined(STANDARD) && defined(HAIR) && NUM_DIR_LIGHTS > 0
+  { vec3 V1 = normalize(vViewPosition), N1 = normalize(normal), L1 = directionalLights[0].direction, T1 = normalize(vTan), H1 = normalize(L1 + V1); float sh = (vnoise(vec3(vObj.xz * 60., 1.)) - .5) * .22, lit = smoothstep(-.25, .5, dot(N1, L1)); float a1 = dot(normalize(T1 + N1 * (sh - .1)), H1), a2 = dot(normalize(T1 + N1 * (sh + .14)), H1); float s1 = pow(max(0., 1. - a1 * a1), 60.), s2 = pow(max(0., 1. - a2 * a2), 14.); gl_FragColor.rgb += (uHi * .2 * s1 + diffuseColor.rgb * .62 * s2) * lit * directionalLights[0].color * .5; float fr = pow(1. - clamp(abs(dot(N1, V1)), 0., 1.), 2.6); gl_FragColor.rgb += diffuseColor.rgb * fr * .45; }
+#endif
+#if defined(STANDARD) && defined(SKIN)
+  { vec3 V1 = normalize(vViewPosition), N1 = normalize(normal); float fr = pow(1. - clamp(dot(N1, V1), 0., 1.), 3.); gl_FragColor.rgb += diffuseColor.rgb * vec3(1., .62, .5) * fr * .3;
+#if NUM_DIR_LIGHTS > 0
+    float nl = dot(N1, directionalLights[0].direction), sss = exp(-pow((nl - .06) / .3, 2.)); gl_FragColor.rgb += diffuseColor.rgb * vec3(.55, .13, .07) * sss * directionalLights[0].color * .22;
+#endif
+  }
+#endif
+#if defined(STANDARD) && defined(RIM)
   { float fr = pow(1. - clamp(dot(normalize(normal), normalize(vViewPosition)), 0., 1.), 3.2); gl_FragColor.rgb += (diffuseColor.rgb * .55 + .1) * fr * vec3(1., .86, .8) * RIM; }
 #endif\n` + K.tonemapping_fragment;
   const as = (m, k, v = '') => { m.defines = Object.assign({}, m.defines, { [k]: v }); return m; };

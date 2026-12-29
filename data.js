@@ -21,8 +21,14 @@ I('top', 'varsity', 'Varsity jacket', 180, 'varsity', 'sporty street preppy', '#
 I('top', 'blazer', 'Sharp blazer', 220, 'blazer', 'classic office preppy', '#1f2a63');
 I('top', 'halter', 'Sequin halter', 260, 'halter', 'glam party disco', '#d9b45b', { p: 'sequin' });
 I('top', 'biker', 'Biker jacket', 320, 'biker', 'edgy street rock', '#2a2230', { fin: 'leather' });
+I('top', 'shirt', 'Button-up shirt', 40, 'shirt', 'classic office preppy', '#ffffff');
+I('top', 'polo', 'Polo shirt', 30, 'polo', 'preppy sporty casual', '#1f8a5b', { c2: '#ffffff' });
+I('top', 'jersey', 'Team jersey', 45, 'jersey', 'sporty street', '#2a5bd7', { c2: '#ffc93d' });
+I('top', 'bomber', 'Bomber jacket', 110, 'bomber', 'street edgy rock', '#1f8a5b', { fin: 'satin', c2: '#2a2230' });
 I('bottom', 'jeans', 'Slim jeans', 0, 'jeans', 'casual street rock', '#2a5bd7', { p: 'denim' });
 I('bottom', 'shorts', 'Track shorts', 0, 'shorts', 'sporty beach casual', '#e3372e');
+I('bottom', 'chinos', 'Chinos', 35, 'chinos', 'classic preppy office casual', '#d8a878');
+I('bottom', 'joggers', 'Joggers', 30, 'joggers', 'sporty cozy street', '#8d93a3');
 I('bottom', 'pleat', 'Pleated skirt', 110, 'pleat', 'preppy vintage romantic sporty', '#8f1535');
 I('bottom', 'wide', 'Wide-leg trousers', 130, 'wide', 'classic office vintage disco', '#f7e3c8');
 I('bottom', 'cargo', 'Cargo pants', 140, 'cargo', 'street edgy sporty', '#8d93a3');
@@ -41,6 +47,7 @@ I('dress', 'ballgown', 'Grand ball gown', 650, 'ball', 'royal fantasy glam', '#7
 I('dress', 'swimsuit', 'One-piece swimsuit', 25, 'swimsuit', 'beach sporty', '#e3372e', { c2: '#ffffff' });
 I('bottom', 'trunks', 'Swim trunks', 15, 'trunks', 'beach sporty casual', '#2fb7b0', { p: 'floral', c2: '#ffc93d' });
 I('shoes', 'sneaker', 'Court sneakers', 0, 'sneaker', 'casual sporty street', '#ffffff');
+I('shoes', 'hightop', 'High-tops', 60, 'hightop', 'street sporty casual', '#e3372e');
 I('shoes', 'flat', 'Bow flats', 0, 'flat', 'romantic preppy casual vintage beach', '#ffb3cf');
 I('shoes', 'loafer', 'Buckle loafers', 90, 'loafer', 'preppy office classic cozy', '#8a5230');
 I('shoes', 'block', 'Block heels', 150, 'block', 'vintage party classic romantic office', '#e3372e');
@@ -52,6 +59,8 @@ I('shoes', 'platform', 'Mega platforms', 300, 'platform', 'disco street party ed
 I('hair', 'straight', 'Sleek and long', 0, '', 'classic glam vintage', ''); I('hair', 'bob', 'French bob', 0, '', 'vintage classic office', ''); I('hair', 'fade', 'Curly fade', 0, '', 'street sporty casual', ''); I('hair', 'pony', 'High ponytail', 0, '', 'sporty street party', '');
 I('hair', 'pixie', 'Swept pixie', 60, '', 'edgy rock office', ''); I('hair', 'braids', 'Twin braids', 80, '', 'preppy beach casual cozy', ''); I('hair', 'waves', 'Big waves', 100, '', 'glam romantic beach', ''); I('hair', 'afro', 'Halo afro', 100, '', 'disco vintage street', '');
 I('hair', 'buns', 'Space buns', 110, '', 'party street fantasy', ''); I('hair', 'topknot', 'Top knot', 120, '', 'royal glam cozy', ''); I('hair', 'curls', 'Cascading curls', 150, '', 'royal romantic glam fantasy', ''); I('hair', 'halfup', 'Half-up pony', 150, '', 'fantasy romantic preppy', ''); I('hair', 'hime', 'Extra-long with bangs', 180, '', 'fantasy edgy winter', '');
+I('hair', 'crew', 'Crew cut', 0, '', 'classic sporty office', ''); I('hair', 'quiff', 'Quiff', 0, '', 'rock vintage glam party', ''); I('hair', 'sidepart', 'Side part', 0, '', 'classic office preppy royal', ''); I('hair', 'buzz', 'Buzz cut', 0, '', 'edgy sporty street', '');
+I('hair', 'mop', 'Messy mop', 40, '', 'casual cozy street beach', ''); I('hair', 'curtains', 'Curtains', 50, '', 'romantic vintage casual', ''); I('hair', 'locs', 'Shoulder locs', 80, '', 'street rock beach fantasy', '');
 I('headwear', 'beanie', 'Pom beanie', 25, 'beanie', 'cozy winter street', '#e3372e'); I('headwear', 'bow', 'Big hair bow', 30, 'bow', 'romantic preppy vintage', '#ff5c9a', { fin: 'satin' }); I('headwear', 'beret', 'Beret', 30, 'beret', 'vintage classic romantic', '#8f1535'); I('headwear', 'cat', 'Cat ears', 35, 'cat', 'party fantasy', '#2a2230', { c2: '#ffb3cf' }); I('headwear', 'sunhat', 'Sun hat', 40, 'sunhat', 'beach romantic', '#f7e3c8'); I('headwear', 'flowers', 'Flower crown', 60, 'flowers', 'romantic fantasy beach', '#ff5c9a'); I('headwear', 'tiara', 'Tiara', 120, 'tiara', 'royal glam fantasy', '#cfd5e0', { c2: '#ff5c9a' });
 I('eyewear', 'round', 'Round shades', 25, 'round', 'casual rock vintage', '#d9b45b', { c2: '#8f1535' }); I('eyewear', 'cateye', 'Cat-eye shades', 35, 'cateye', 'glam vintage classic beach', '#e3372e', { c2: '#2a2230' }); I('eyewear', 'starshades', 'Star shades', 50, 'starshades', 'disco party rock', '#ffc93d', { c2: '#ff5c9a' });
 I('neck', 'choker', 'Gem choker', 25, 'choker', 'edgy rock party', '#2a2230', { c2: '#ff5c9a' }); I('neck', 'scarf', 'Wool scarf', 30, 'scarf', 'cozy winter', '#e3372e', { p: 'plaid' }); I('neck', 'chain', 'Chunky chain', 45, 'chain', 'street rock disco', '#d9b45b'); I('neck', 'pearls', 'Pearls', 55, 'pearls', 'classic royal office vintage', '#ffffff');
@@ -112,12 +121,13 @@ const freshLook = () => ({
 // A random person. With a theme, q (0-1) is how well they follow it.
 function randomLook(theme, q = .5) {
   const L = freshLook(), tags = theme ? theme.t.split(' ') : null, on = () => theme && Math.random() < q;
-  const choose = s => { const a = bySlot[s], m = tags ? a.filter(i => i.tags.some(t => tags.includes(t))) : []; return (on() && m.length ? pick(m) : pick(a)).id; };
+  let ban = []; const choose = s => { const a = bySlot[s].filter(i => !ban.includes(i.id)), m = tags ? a.filter(i => i.tags.some(t => tags.includes(t))) : []; return (on() && m.length ? pick(m) : pick(a)).id; };
   const col = () => on() ? pick(theme.cs) : pick(COLORS), piece = s => { const id = choose(s), i = ITEM[id]; return wear(id, Math.random() < .75 ? col() : i.c, i.p || (Math.random() < .28 ? pick(PATS) : 'solid'), i.c2); };
-  L.shape = pick(['a', 'a', 'b', 'b', 'c']); L.skin = pick(SKINS); L.eye = pick(EYEC); L.hair = choose('hair'); L.hairColor = pick(Math.random() < .75 ? HAIRC.slice(0, 8) : HAIRC);
-  if (Math.random() < .5) L.dress = piece('dress'); else { L.top = piece('top'); L.bottom = piece('bottom'); }
+  const boy = Math.random() < .45, no = boy ? ['puff', 'halter', 'pleat', 'maxi', 'midi', 'sundress', 'shift', 'slip', 'tulle', 'mermaid', 'ballgown', 'swimsuit', 'flat', 'block', 'stiletto', 'knee', 'bow', 'tiara', 'clips', 'headband', 'flowers', 'drops', 'cherries', 'feather', 'mini', 'clutch', 'pearls', 'corsage', 'bunnyears'].concat(Object.keys(HAIR).filter(h => !BOYHAIR.includes(h))) : ['crew', 'buzz', 'quiff', 'sidepart', 'trunks']; ban = no; L.shape = boy ? pick(['d', 'd', 'e', 'e', 'f']) : pick(['a', 'a', 'b', 'b', 'c']); L.skin = pick(SKINS); L.eye = pick(EYEC); L.hair = choose('hair'); L.hairColor = pick(Math.random() < .75 ? HAIRC.slice(0, 8) : HAIRC);
+  if (Math.random() < (boy ? .12 : .5)) L.dress = piece('dress'); else { L.top = piece('top'); L.bottom = piece('bottom'); }
   L.shoes = piece('shoes'); for (const s of ACCS) if (Math.random() < (theme ? .15 + q * .4 : .22) && !(s === 'back' && !theme)) L[s] = piece(s);
   for (const m of MAKEUP) { const ks = Object.keys(m.o), hit = tags ? ks.filter(k => (MKTAGS[k] || '').split(' ').some(t => tags.includes(t))) : []; L.mk[m.k] = on() && hit.length ? pick(hit) : pick(ks); if (m.c) L.mk[m.c] = pick(m.cs); }
+  if (boy) Object.assign(L.mk, { lip: 'bare', shadow: 'none', liner: 'none', lash: 'none', blush: 'none', brow: pick(['soft', 'bold', 'bold', 'straight']), extra: Math.random() < .2 ? 'freckles' : 'none' });
   L.mk.linerc = Math.random() < .8 ? '#1d0d16' : L.mk.linerc; if (!theme) { L.mk.extra = Math.random() < .3 ? L.mk.extra : 'none'; if (L.mk.shadow === 'cut') L.mk.shadow = 'soft'; }
   return L;
 }

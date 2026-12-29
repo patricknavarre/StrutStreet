@@ -182,7 +182,7 @@ $('modal').addEventListener('change', e => { if (e.target.id === 'relax') { S.re
 
 /* ---------- styling studio ---------- */
 const TABS = [['body', 'You'], ['hair', 'Hair'], ['makeup', 'Makeup'], ['top', 'Tops'], ['bottom', 'Bottoms'], ['dress', 'Dresses and suits'], ['shoes', 'Shoes'], ['extra', 'Extras']];
-const FOCUS = { body: [1.02, 4.7], hair: [1.62, 2.1], makeup: [1.66, 1.25], top: [1.34, 2.5], bottom: [.8, 3], dress: [1.0, 4.4], shoes: [.24, 1.7], extra: [1.35, 3.1] };
+const FOCUS = { body: [1.02, 4.7], hair: [1.62, 1.9], makeup: [1.67, 1.08], top: [1.34, 2.5], bottom: [.8, 3], dress: [1.0, 4.4], shoes: [.24, 1.7], extra: [1.35, 3.1] };
 const EXN = { headwear: 'Hats and crowns', eyewear: 'Eyewear', neck: 'Neck', ears: 'Earrings', wrist: 'Wrists', bag: 'Bags', back: 'Backpacks, capes and wings' };
 let tab = 'top', draft = null, undo = [], spin = 0, onDone = null, brief = null, clockEnd = 0, view = [1, 4.7], queue = [], cache = {};
 const has = id => !ITEM[id].price || S.owned.includes(id);
@@ -200,7 +200,7 @@ const tweak = s => { const p = draft[s]; return p ? `<h3>${ITEM[p.id].name} colo
 function panel(top) {
   $('tabs').innerHTML = TABS.map(([k, n]) => `<button data-tab="${k}" aria-pressed="${k === tab}">${n}</button>`).join('');
   let h = ''; const none = (s, n = 'None') => `<button class="it" data-a="off" data-v="${s}" aria-pressed="${!draft[s]}"><span class="no">None</span>${n}</button>`;
-  if (tab === 'body') h = `<h3>Body</h3>${chips({ a: 'Slender', b: 'Straight', c: 'Curvy' }, draft.shape, 'shape')}<h3>Skin</h3>${sw(SKINS, draft.skin, 'skin')}<h3>Eyes</h3>${sw(EYEC, draft.eye, 'eye')}<h3>Saved looks</h3><div class="ch">${S.saves.map((x, i) => `<button data-a="${x ? 'load' : 'store'}" data-v="${i}">${x ? 'Wear look ' + (i + 1) : 'Save to slot ' + (i + 1)}</button>`).join('')}${S.saves.some(Boolean) ? '<button data-a="clear" data-v="0">Clear slots</button>' : ''}</div>`;
+  if (tab === 'body') h = `<h3>Body</h3>${chips(SHAPEN, draft.shape, 'shape')}<h3>Skin</h3>${sw(SKINS, draft.skin, 'skin')}<h3>Eyes</h3>${sw(EYEC, draft.eye, 'eye')}<h3>Saved looks</h3><div class="ch">${S.saves.map((x, i) => `<button data-a="${x ? 'load' : 'store'}" data-v="${i}">${x ? 'Wear look ' + (i + 1) : 'Save to slot ' + (i + 1)}</button>`).join('')}${S.saves.some(Boolean) ? '<button data-a="clear" data-v="0">Clear slots</button>' : ''}</div>`;
   if (tab === 'hair') h = `<h3>Colour</h3>${sw(HAIRC, draft.hairColor, 'hairColor')}<h3>Style</h3><div class="grid">${bySlot.hair.map(i => card(i, draft.hair)).join('')}</div>`;
   if (tab === 'makeup') h = MAKEUP.map(m => `<h3>${m.n}</h3>${chips(m.o, draft.mk[m.k], 'mk:' + m.k)}${m.c && draft.mk[m.k] !== 'none' && draft.mk[m.k] !== 'bare' ? '<div style="height:8px"></div>' + sw(m.cs, draft.mk[m.c], 'mk:' + m.c) : ''}`).join('');
   if (['top', 'bottom', 'shoes', 'dress'].includes(tab)) h = `<div class="grid">${tab === 'dress' ? none('dress', 'Wear separates') : ''}${bySlot[tab].map(i => card(i, draft[tab] && !(draft.dress && (tab === 'top' || tab === 'bottom')) ? draft[tab].id : '')).join('')}</div>${draft.dress && (tab === 'top' || tab === 'bottom') ? '<p style="margin-top:12px">Picking one takes the dress off.</p>' : tweak(tab)}`;
@@ -219,7 +219,7 @@ $('opts').onclick = e => {
   else if (a === 'off') change(L => { L[v] = null; });
   else if (k === 'mk') change(L => { L.mk[s] = v; }); else if (k === 'c' || k === 'c2' || k === 'p') change(L => { L[s][k] = v; if (k === 'p' && v !== 'solid' && !L[s].c2) L[s].c2 = auto2(L[s].c); });
   else if (a === 'store') { S.saves[v] = copy(draft); save(); Snd.fx('shutter'); panel(); } else if (a === 'load') change(L => Object.assign(L, copy(S.saves[v]))); else if (a === 'clear') { S.saves = [null, null, null]; save(); panel(); }
-  else change(L => { L[a] = v; });
+  else change(L => { const was = isBoy(L); L[a] = v; if (a === 'shape' && isBoy(L) !== was) { if (isBoy(L)) { Object.assign(L.mk, { lip: 'bare', shadow: 'none', liner: 'none', lash: 'none', blush: 'none', brow: 'bold' }); if (!BOYHAIR.includes(L.hair)) L.hair = 'quiff'; } else { Object.assign(L.mk, freshLook().mk); if (['quiff', 'crew', 'sidepart', 'buzz'].includes(L.hair)) L.hair = 'straight'; } } });
 };
 const strip = L => { for (const id of unowned(L)) { const s = ITEM[id].slot; if (s === 'hair') L.hair = has(S.look.hair) ? S.look.hair : 'straight'; else if (s === 'dress') { L.dress = null; } else if (ACCS.includes(s)) L[s] = null; else L[s] = copy(S.look[s] && has(S.look[s].id) ? S.look[s] : wear({ top: 'tee', bottom: 'jeans', shoes: 'sneaker' }[s])); } for (const [s, d] of [['top', 'tee'], ['bottom', 'jeans']]) if (!L.dress && (!L[s] || !has(L[s].id))) L[s] = wear(d); return L; };
 function finish() { strip(draft); S.look = copy(draft); save(); clockEnd = 0; onDone(); }
@@ -656,7 +656,7 @@ function dressUp(q, g) { // returns what to animate, and how to clean up
   const o = { up: null, end: null }, add = (geo, mat, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); g.add(m); return m; }, k = q.k;
   if (k === 'trophy') { const n = Math.min(12, who().wins), b = new Batch(); for (let i = 0; i < n; i++) { const m = flat(i < 4 ? '#e0b84f' : i < 8 ? '#dfe3ea' : '#e59a63', .22, .85), x = (i % 4 - 1.5) * .33, y = 1.25 - Math.floor(i / 4) * .6; b.add(bx(.12, .06, .1, x, y, .02), flat('#2a1a26', .4)); b.add(rod(.014, .03, .08, x, y + .1, .02), m); b.add(surf(8, 18, (a, t) => { const r = .03 + .055 * Math.sqrt(t); return [Math.sin(a) * r + x, y + .14 + t * .15, Math.cos(a) * r + .02]; }), m); for (const e of [-1, 1]) b.add(new THREE.TorusGeometry(.035, .008, 6, 14).translate(x + e * .09, y + .225, .02), m); } if (n) b.flush(g); }
   if (k === 'photos') who().snaps.forEach((s, i) => { const c = document.createElement('canvas'); c.width = 128; c.height = 148; c.getContext('2d').drawImage(lookPic(s.l), 46, 0, 128, 150, 0, 0, 128, 148); const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; add(new THREE.PlaneGeometry(.5, .58), texMat(t), (i % 3 - 1) * .7, i < 3 ? .38 : -.38, .03); });
-  if (k === 'mannequin') { const l = copy(q.l || S.look); l.skin = '#efe2d8'; const d = new Doll(l); d.faceM.opacity = 0; d.play(['hip', 'power', 'vogue'][q.i % 3] || 'hip', 1e9); for (let i = 0; i < 4; i++) d.update(1); d.root.position.y = .05; g.add(d.root); o.end = () => d.dispose(); }
+  if (k === 'mannequin') { const l = copy(q.l || S.look); l.skin = '#efe2d8'; const d = new Doll(l); d.blank(); d.play(['hip', 'power', 'vogue'][q.i % 3] || 'hip', 1e9); for (let i = 0; i < 4; i++) d.update(1); d.root.position.y = .05; g.add(d.root); o.end = () => d.dispose(); }
   if (k === 'tank' && axo()) { const p = makePet('axolotl', axo().c, axo().a); p.root.scale.setScalar(.72); g.add(p.root); o.up = (t, dt) => { const u = t * .45; p.root.position.set(Math.cos(u) * .42, .72 + .1 * Math.sin(t * .9) + .06, Math.sin(u) * .08); p.root.rotation.y = -Math.cos(u) * .0 + (Math.sin(u) > 0 ? -PI / 2 : PI / 2) + .25 * Math.sin(t); p.update(dt, .5); }; o.pet = p; o.end = () => p.dispose(); }
   if (k === 'petbed') { const v = bedPets().get(q.i); if (v) { const p = makePet(v.p.k, v.p.c, v.p.a); p.root.scale.multiplyScalar(.85); p.root.position.y = .02; g.add(p.root); o.up = (t, dt) => p.update(dt, 0); o.pet = p; o.pi = v.i; o.end = () => p.dispose(); } }
   if (k === 'disco') { const m = add(new THREE.SphereGeometry(.32, 28, 20), cloth('#cfd5e0', 'sequin', q.c === '#cfd5e0' ? '#ffffff' : q.c), 0, -.62, 0); o.up = t => { m.rotation.y = t * .8; }; }
@@ -666,7 +666,7 @@ function dressUp(q, g) { // returns what to animate, and how to clean up
   return o;
 }
 function seat(q, g) { g.position.set(q.x, q.y, q.z); g.rotation.y = q.r; }
-function dropItem(i) { const e = dec.g.get(i); if (!e) return; if (e.o.end) e.o.end(); if (e.g.parent) e.g.parent.remove(e.g); e.g.traverse(m => m.geometry && m.geometry !== headGeo && m.geometry !== faceGeo && m.geometry.dispose()); dec.g.delete(i); }
+function dropItem(i) { const e = dec.g.get(i); if (!e) return; if (e.o.end) e.o.end(); if (e.g.parent) e.g.parent.remove(e.g); e.g.traverse(m => m.geometry && !m.geometry.userData.shared && m.geometry.dispose()); dec.g.delete(i); }
 function showItem(q) { const key = stateKey(q); let e = dec.g.get(q.i); if (e && e.key !== key) { dropItem(q.i); e = null; } if (!e) { const g = makeDecor(q.k, q.c); e = { g, key, o: dressUp(q, g) }; g.userData.item = q.i; dec.g.set(q.i, e); } seat(q, e.g); const p = DECOR[q.k].how === 'wall' ? inside.userData.sides[q.s] : inside; if (e.g.parent !== p) p.add(e.g); return e; }
 function syncInside() {
   if (!inside) return; const on = new Set(placed().map(q => q.i)); if (dec.held) on.add(dec.held.q.i); for (const i of [...dec.g.keys()]) if (!on.has(i)) dropItem(i); for (const q of placed()) showItem(q);
